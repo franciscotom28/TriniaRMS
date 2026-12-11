@@ -28,6 +28,7 @@
 	</scm>
 	<properties>
 		<java.version>21</java.version>
+		<start-class>com.trinia.backend.TriniaBackendApplication</start-class>
 	</properties>
 	<dependencies>
 		<dependency>
