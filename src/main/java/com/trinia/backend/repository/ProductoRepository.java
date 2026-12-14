@@ -1,13 +1,10 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
+// ProductoRepository.java
 package com.trinia.backend.repository;
+import com.trinia.backend.model.Producto;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
 
-/**
- *
- * @author Francisco José Tomé Cañada
- */
-public class ProductoRepository {
-    
+public interface ProductoRepository extends JpaRepository<Producto, Integer> {
+    List<Producto> findByCategoriaIdCatAndDisponibleTrue(Integer idCat);
 }
+

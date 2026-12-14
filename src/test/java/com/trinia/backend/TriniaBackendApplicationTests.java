@@ -3,11 +3,15 @@ package com.trinia.backend;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+@SpringBootTest(properties = "java.awt.headless=false")
 class TriniaBackendApplicationTests {
 
-	@Test
-	void contextLoads() {
-	}
+    static {
+        System.setProperty("java.awt.headless", "false");
+    }
+    
+    @Test
+        void contextLoads() {
+    }
 
 }

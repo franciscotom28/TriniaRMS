@@ -1,187 +1,324 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
- */
 package com.trinia.backend.pos;
-
 /**
  * 
  * @author Francisco José Tomé Cañada
  */
-
 import org.springframework.stereotype.Component;
+    @org.springframework.context.annotation.Lazy
+    @Component
+    public class TriniaPOS extends javax.swing.JFrame {
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private PanelGestion panelGestion;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.trinia.backend.config.SesionService sesionService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.trinia.backend.repository.CategoriaRepository categoriaRepository;
+    private java.util.List<com.trinia.backend.model.Categoria> listaCategorias = new java.util.ArrayList<>();
+    private int paginaCategorias = 0;
+    private com.trinia.backend.model.Categoria categoriaSeleccionada = null;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.trinia.backend.repository.ProductoRepository productoRepository;
+    private java.util.List<com.trinia.backend.model.Producto> listaProductosCategoria = new java.util.ArrayList<>();
+    private int paginaProductos = 0;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.trinia.backend.repository.MesaRepository mesaRepository;
+    private com.trinia.backend.model.Mesa mesaActual = null;
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private SelectorMesas selectorMesas;
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private SelectorUsuarios selectorUsuarios;
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private VentanaCobros ventanaCobros;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.trinia.backend.repository.ComandaRepository comandaRepository;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.trinia.backend.repository.ListaComandaRepository listaComandaRepository;
+    private com.trinia.backend.model.Comanda comandaActual = null;
+    private java.util.List<com.trinia.backend.model.ListaComanda> lineasActuales = new java.util.ArrayList<>();
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.trinia.backend.repository.CobroRepository cobroRepository;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.trinia.backend.config.EmpresaConfigService empresaConfigService;
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private VentanaCierreCaja ventanaCierreCaja;
 
-@Component
-public class TriniaPOS extends javax.swing.JFrame {
-@org.springframework.beans.factory.annotation.Autowired
-private PanelGestion panelGestion;
-
-    /**
-     * Creates new form TriniaPOS
-     */
+    
+    @jakarta.annotation.PostConstruct
+    public void inicializarSesionEnPantalla() {
+        com.trinia.backend.model.Usuario usuario = sesionService.cargarUsuarioInicial();
+        if (usuario != null) {
+            labelUsuarioActual.setText(usuario.getNombre() + "   |   " + usuario.getRol());
+        }
+        // Cargar la mesa "Barra" por defecto desde MySQL
+        if (mesaRepository != null && mesaActual == null) {
+            com.trinia.backend.model.Mesa barra = mesaRepository.findByZonaOrderByIdMesaAsc("Barra")
+                    .stream()
+                    .findFirst()
+                    .orElse(null);
+            seleccionarMesa(barra);
+        }
+    }
+    public void seleccionarMesa(com.trinia.backend.model.Mesa mesa) {
+        this.mesaActual = mesa;
+        if (mesa == null || "Barra".equalsIgnoreCase(mesa.getZona())) {
+            labelZonaActual.setText("Barra");
+        } else {
+            labelZonaActual.setText(mesa.getZona() + "   |   " + mesa.getNombre());
+        }
+        cargarComandaDeMesaActual();
+    }
+    public void cargarComandaDeMesaActual() {
+        javax.swing.table.DefaultTableModel modelo = (javax.swing.table.DefaultTableModel) tableListaProductos.getModel();
+        modelo.setRowCount(0);
+        lineasActuales.clear();
+        comandaActual = null;
+        if (mesaActual == null || comandaRepository == null || listaComandaRepository == null) {
+            labelTotal.setText("0,00 €");
+            return;
+        }
+        comandaActual = comandaRepository.findByMesaIdMesaAndEstado(mesaActual.getIdMesa(), "ABIERTA").orElse(null);
+        java.math.BigDecimal totalGeneral = java.math.BigDecimal.ZERO;
+        if (comandaActual != null) {
+            lineasActuales = listaComandaRepository.findByComandaIdComOrderByIdDetalleAsc(comandaActual.getIdCom());
+            for (com.trinia.backend.model.ListaComanda linea : lineasActuales) {
+                java.math.BigDecimal subtotal = linea.getPrecioUnitario().multiply(linea.getCantidad());
+                totalGeneral = totalGeneral.add(subtotal);
+                String colEstado = linea.isEnviadoCocina() ? "✔" : "•";
+                String colComent = (linea.getComentario() != null && !linea.getComentario().isBlank()) ? "*" : "";
+                String desc = linea.getProducto().getNombreProd();
+                if (!colComent.isEmpty()) {
+                    desc += " (" + linea.getComentario() + ")";
+                }
+                modelo.addRow(new Object[]{
+                    colEstado,
+                    colComent,
+                    linea.getCantidad().stripTrailingZeros().toPlainString(),
+                    desc,
+                    String.format("%.2f", linea.getPrecioUnitario()),
+                    String.format("%.2f", subtotal)
+                });
+            }
+        }
+        labelTotal.setText(String.format("%.2f €", totalGeneral));
+    }
+    private void pulsarProducto(com.trinia.backend.model.Producto prod) {
+        if (mesaActual == null || comandaRepository == null || listaComandaRepository == null) return;
+        // 1. Leer cantidad del visor numérico (si está vacío o inválido, añade 1 unidad)
+        java.math.BigDecimal cantidadAñadir = java.math.BigDecimal.ONE;
+        String textoVisor = jTextFieldNumeros.getText().trim().replace(",", ".");
+        if (!textoVisor.isEmpty()) {
+            try {
+                java.math.BigDecimal val = new java.math.BigDecimal(textoVisor);
+                if (val.compareTo(java.math.BigDecimal.ZERO) > 0) cantidadAñadir = val;
+            } catch (NumberFormatException ignored) {}
+            jTextFieldNumeros.setText("");
+        }
+        // 2. Si la mesa no tiene comanda ABIERTA, crear una nueva en MySQL
+        if (comandaActual == null) {
+            comandaActual = new com.trinia.backend.model.Comanda();
+            comandaActual.setMesa(mesaActual);
+            comandaActual.setUsuario(sesionService.getUsuarioActual());
+            comandaActual.setFechaApertura(java.time.LocalDateTime.now());
+            comandaActual.setEstado("ABIERTA");
+            comandaActual = comandaRepository.save(comandaActual);
+        }
+        // 3. Buscar si el producto ya está pendiente de enviar a cocina y sin comentario para agrupar unidades
+        com.trinia.backend.model.ListaComanda lineaExistente = null;
+        for (com.trinia.backend.model.ListaComanda l : lineasActuales) {
+            boolean mismoProd = l.getProducto().getIdProd().equals(prod.getIdProd());
+            boolean pendiente = !l.isEnviadoCocina();
+            boolean sinComentario = (l.getComentario() == null || l.getComentario().isBlank());
+            if (mismoProd && pendiente && sinComentario) {
+                lineaExistente = l;
+                break;
+            }
+        }
+        if (lineaExistente != null) {
+            lineaExistente.setCantidad(lineaExistente.getCantidad().add(cantidadAñadir));
+            listaComandaRepository.save(lineaExistente);
+        } else {
+            com.trinia.backend.model.ListaComanda nueva = new com.trinia.backend.model.ListaComanda();
+            nueva.setComanda(comandaActual);
+            nueva.setProducto(prod);
+            nueva.setCantidad(cantidadAñadir);
+            nueva.setPrecioUnitario(prod.getPrecio());
+            nueva.setEnviadoCocina(false);
+            listaComandaRepository.save(nueva);
+        }
+        // 4. Refrescar tabla y total
+        cargarComandaDeMesaActual();
+        int ultimaFila = tableListaProductos.getRowCount() - 1;
+        if (ultimaFila >= 0) {
+            tableListaProductos.setRowSelectionInterval(ultimaFila, ultimaFila);
+        }
+    }
     public TriniaPOS() {
-        // Quita la barra superior y los bordes de la ventana (DEBE ir antes de initComponents)
         setUndecorated(true);
         initComponents();
-
-        // Centrar la ventana
         setLocationRelativeTo(null);
-        
-        // Margen general de 12px arriba, izquierda, abajo y derecha respecto a los bordes del monitor
         panelPrincipal.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 12, 12, 12));
-
-        
         configurarPanelesLateralesCuadrados();
-        
         escalarFuentesProporcionalmente();
         aplicarColorFondoPorDefecto();
         cargarIconosFijos();
-        
+        configurarTablaTicket();
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowOpened(java.awt.event.WindowEvent e) {
+                inicializarSesionEnPantalla();
+                cargarCategoriasDesdeBD(); // <-- Carga inicial de categorías
+            }
+        });
         // Maximizar la ventana
         setExtendedState(javax.swing.JFrame.MAXIMIZED_BOTH);
-
         // Evitar que se pueda cambiar su tamaño
         setResizable(false);
     }
-
     private void configurarPanelesLateralesCuadrados() {
             int altoPantalla = java.awt.Toolkit.getDefaultToolkit().getScreenSize().height;
             double escala = altoPantalla / 768.0;
-
             int margenBorde = 12;                           // Coincide con EmptyBorder(12, 12, 12, 12)
             int altoLabel = (int) Math.round(32 * escala);  // Alto de etiqueta debajo de botón
             int separacionV = (int) Math.round(8 * escala); // Aire entre botones
-
             // 1. Cálculo del lado exacto cuadrado (L x L) según las 8 filas laterales
             int altoDisponible = altoPantalla - (margenBorde * 2) - (separacionV * 7);
             int ladoBoton = (altoDisponible / 8) - altoLabel;
             int anchoPanelLateral = (ladoBoton * 2) + separacionV;
-
             // 2. Empaquetar paneles laterales (8 filas x 2 columnas)
             empaquetarBotonesConEtiqueta(panelOeste, 8, 2, ladoBoton, altoLabel, separacionV);
             empaquetarBotonesConEtiqueta(panelEste, 8, 2, ladoBoton, altoLabel, separacionV);
-
             panelCentro.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 14, 0, 14));
             panelOeste.setPreferredSize(new java.awt.Dimension(anchoPanelLateral, altoPantalla));
             panelEste.setPreferredSize(new java.awt.Dimension(anchoPanelLateral, altoPantalla));
-
             // 3. Empaquetar panelGridProductos (3 filas x 12 columnas = 36 productos cuadrados)
             // Primero aseguramos que panelGridProductos ocupe el CENTER de panelSur (no SOUTH)
             panelSur.remove(panelGridProductos);
             panelSur.add(panelGridProductos, java.awt.BorderLayout.CENTER);
             empaquetarBotonesConEtiqueta(panelGridProductos, 3, 12, ladoBoton, altoLabel, separacionV);
-
             // 4. Hacer también cuadrados los botones del teclado numérico (4x4)
             int ladoTeclado = (int) Math.round(ladoBoton * 1.05);
             int gapTeclado = 6;
             int anchoTeclado = (ladoTeclado * 4) + (gapTeclado * 3);
-
             jPanelBotones.setLayout(new java.awt.GridLayout(4, 4, gapTeclado, gapTeclado));
             jPanelBotones.setPreferredSize(new java.awt.Dimension(anchoTeclado, anchoTeclado));
-
             // Asignar el tamaño exacto a cada botón individual antes de cargar los iconos
             for (java.awt.Component c : jPanelBotones.getComponents()) {
                 if (c instanceof javax.swing.JButton btn) {
                     btn.setPreferredSize(new java.awt.Dimension(ladoTeclado, ladoTeclado));
                 }
             }
-
             jTextFieldNumeros.setPreferredSize(new java.awt.Dimension(anchoTeclado, (int) Math.round(ladoTeclado * 0.55)));
-
             // Limpiar panelNumerico y fijar el bloque arriba para que no se deforme
             panelNumerico.removeAll();
             panelNumerico.setLayout(new java.awt.BorderLayout());
             panelNumerico.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 22, 0, 0));
-
             javax.swing.JPanel bloqueTeclado = new javax.swing.JPanel(new java.awt.BorderLayout(0, 6));
             bloqueTeclado.setOpaque(false);
             bloqueTeclado.add(jPanelNumeros, java.awt.BorderLayout.NORTH);
             bloqueTeclado.add(jPanelBotones, java.awt.BorderLayout.CENTER);
-
             panelNumerico.add(bloqueTeclado, java.awt.BorderLayout.NORTH);
-        
             // Aumenta el segundo parámetro (izquierda) de 10 a 22 para dar más aire entre la tabla y el teclado
             panelNumerico.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 22, 0, 0));
-
         }
-
-        private void empaquetarBotonesConEtiqueta(javax.swing.JPanel panel, int filas, int columnas, int ladoBoton, int altoLabel, int gap) {
-            java.awt.Component[] comps = panel.getComponents();
-            java.util.List<javax.swing.JButton> botones = new java.util.ArrayList<>();
-            java.util.List<javax.swing.JLabel> etiquetas = new java.util.ArrayList<>();
-
-            for (java.awt.Component c : comps) {
-                if (c instanceof javax.swing.JButton btn) {
-                    botones.add(btn);
-                } else if (c instanceof javax.swing.JLabel lbl) {
-                    etiquetas.add(lbl);
-                }
+    private void configurarTablaTicket() {
+        tableListaProductos.setModel(new javax.swing.table.DefaultTableModel(
+            new Object[][]{},
+            new String[]{"E", "C", "Ud.", "Descripción", "Precio", "Total"}
+        ) {
+            @Override
+            public boolean isCellEditable(int row, int column) {return false;}});
+            tableListaProductos.setRowHeight(32);
+            tableListaProductos.setFont(new java.awt.Font("Arial", java.awt.Font.PLAIN, 14));
+            tableListaProductos.getTableHeader().setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 13));
+            tableListaProductos.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+            // Anchos ajustados estilo Hosteltáctil
+            javax.swing.table.TableColumnModel cols = tableListaProductos.getColumnModel();
+            cols.getColumn(0).setPreferredWidth(28);  // E (Estado)
+            cols.getColumn(0).setMaxWidth(35);
+            cols.getColumn(1).setPreferredWidth(28);  // C (Comentario)
+            cols.getColumn(1).setMaxWidth(35);
+            cols.getColumn(2).setPreferredWidth(42);  // Ud.
+            cols.getColumn(2).setMaxWidth(55);
+            cols.getColumn(3).setPreferredWidth(210); // Descripción
+            cols.getColumn(4).setPreferredWidth(65);  // Precio
+            cols.getColumn(5).setPreferredWidth(75);  // Total
+            // Alineación centrada/derecha para números
+            javax.swing.table.DefaultTableCellRenderer centro = new javax.swing.table.DefaultTableCellRenderer();
+            centro.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+            cols.getColumn(0).setCellRenderer(centro);
+            cols.getColumn(1).setCellRenderer(centro);
+            cols.getColumn(2).setCellRenderer(centro);
+            javax.swing.table.DefaultTableCellRenderer derecha = new javax.swing.table.DefaultTableCellRenderer();
+            derecha.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
+            cols.getColumn(4).setCellRenderer(derecha);
+            cols.getColumn(5).setCellRenderer(derecha);
+    }
+    private void empaquetarBotonesConEtiqueta(javax.swing.JPanel panel, int filas, int columnas, int ladoBoton, int altoLabel, int gap) {
+        java.awt.Component[] comps = panel.getComponents();
+        java.util.List<javax.swing.JButton> botones = new java.util.ArrayList<>();
+        java.util.List<javax.swing.JLabel> etiquetas = new java.util.ArrayList<>();
+        for (java.awt.Component c : comps) {
+            if (c instanceof javax.swing.JButton btn) {
+                botones.add(btn);
+            } else if (c instanceof javax.swing.JLabel lbl) {
+                etiquetas.add(lbl);
             }
-
-            panel.removeAll();
-            panel.setLayout(new java.awt.GridLayout(filas, columnas, gap, gap));
-
-            for (int i = 0; i < botones.size(); i++) {
-                javax.swing.JPanel celda = new javax.swing.JPanel(new java.awt.BorderLayout(0, 1));
-                celda.setOpaque(false);
-
-                javax.swing.JButton btn = botones.get(i);
-                btn.setPreferredSize(new java.awt.Dimension(ladoBoton, ladoBoton));
-                celda.add(btn, java.awt.BorderLayout.CENTER);
-
-                if (i < etiquetas.size()) {
-                    javax.swing.JLabel lbl = etiquetas.get(i);
-                    lbl.setPreferredSize(new java.awt.Dimension(ladoBoton, altoLabel));
-                    lbl.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-                    lbl.setVerticalAlignment(javax.swing.SwingConstants.TOP);
-                    celda.add(lbl, java.awt.BorderLayout.SOUTH);
-                }
-
-                panel.add(celda);
-            }
-
-            panel.revalidate();
-            panel.repaint();
         }
-
+        panel.removeAll();
+        panel.setLayout(new java.awt.GridLayout(filas, columnas, gap, gap));
+        for (int i = 0; i < botones.size(); i++) {
+            javax.swing.JPanel celda = new javax.swing.JPanel(new java.awt.BorderLayout(0, 1));
+            celda.setOpaque(false);
+            javax.swing.JButton btn = botones.get(i);
+            btn.setPreferredSize(new java.awt.Dimension(ladoBoton, ladoBoton));
+            celda.add(btn, java.awt.BorderLayout.CENTER);
+            if (i < etiquetas.size()) {
+                javax.swing.JLabel lbl = etiquetas.get(i);
+                lbl.setPreferredSize(new java.awt.Dimension(ladoBoton, altoLabel));
+                lbl.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+                lbl.setVerticalAlignment(javax.swing.SwingConstants.TOP);
+                celda.add(lbl, java.awt.BorderLayout.SOUTH);
+            }
+            panel.add(celda);
+        }
+        panel.revalidate();
+        panel.repaint();
+    }
     private void escalarFuentesProporcionalmente() {
         int altoPantalla = java.awt.Toolkit.getDefaultToolkit().getScreenSize().height;
         // Factor de escala: en 768px vale 1.0; en 1080px vale ~1.40
         double escala = altoPantalla / 768.0;
-
         // 1. Etiquetas debajo de los botones (base 8pt -> ~11pt reales en Full HD: nítido y sin cortes)
         int tamPequeno = Math.max(8, (int) Math.round(8.0 * escala));
         java.awt.Font fuenteBotonLabel = new java.awt.Font("Arial", java.awt.Font.BOLD, tamPequeno);
-
         // 2. Cabecera del ticket: Zona y Usuario (base 14pt -> ~20pt en Full HD)
         int tamCabecera = Math.max(13, (int) Math.round(14 * escala));
         java.awt.Font fuenteCabecera = new java.awt.Font("Segoe UI", java.awt.Font.BOLD, tamCabecera);
-
         // 3. Total de la cuenta (base 22pt -> ~31pt en Full HD)
         int tamTotal = Math.max(20, (int) Math.round(22 * escala));
         java.awt.Font fuenteTotal = new java.awt.Font("Segoe UI", java.awt.Font.BOLD, tamTotal);
-
         // 4. Título de categoría y visor numérico (base 16pt y 24pt)
         int tamCategoria = Math.max(14, (int) Math.round(16 * escala));
         int tamVisor = Math.max(20, (int) Math.round(24 * escala));
-
         // Aplicar a todas las etiquetas de botones en los tres paneles
         aplicarFuenteEtiquetasPanel(panelOeste, fuenteBotonLabel);
         aplicarFuenteEtiquetasPanel(panelEste, fuenteBotonLabel);
         aplicarFuenteEtiquetasPanel(panelSur, fuenteBotonLabel);
-
         // Aplicar jerarquía a las etiquetas principales
         labelZonaActual.setFont(fuenteCabecera);
         labelUsuarioActual.setFont(fuenteCabecera);
         labelTotal.setFont(fuenteTotal);
         jLabelCategoria.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, tamCategoria));
-
         // Opcional: escalar también el visor numérico y la tabla del ticket
         jTextFieldNumeros.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, tamVisor));
         tableListaProductos.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, Math.max(12, (int) Math.round(13 * escala))));
         tableListaProductos.setRowHeight((int) Math.round(24 * escala));
     }
-
     private void aplicarFuenteEtiquetasPanel(java.awt.Container contenedor, java.awt.Font fuente) {
         for (java.awt.Component comp : contenedor.getComponents()) {
             if (comp instanceof javax.swing.JLabel lbl) {
@@ -194,8 +331,7 @@ private PanelGestion panelGestion;
             }
         }
     }
-    
-        private void cargarIconosFijos() {
+    private void cargarIconosFijos() {
         // Panel Este (Acciones derecha)
         asignarIconoBoton(btnBarra, "/iconos/barra.jpg");
         asignarIconoBoton(btnMesas, "/iconos/mesas.jpg");
@@ -209,18 +345,16 @@ private PanelGestion panelGestion;
         asignarIconoBoton(btnCobro, "/iconos/cobro.jpg");
         asignarIconoBoton(btnCerrarTiquet, "/iconos/cerrarTicket.jpg");
         asignarIconoBoton(btnImprTiquet, "/iconos/impTicket.jpg");
+        asignarIconoBoton(btnCierreCaja, "/iconos/bGestCierres.jpg");
         asignarIconoBoton(btnMasOpciones, "/iconos/derecha.jpg");
         asignarIconoBoton(btnPanelGestion, "/iconos/panelGestiones.jpg");
         asignarIconoBoton(btnSalir, "/iconos/salir.jpg");
-
         // Flechas de paginación de Categorías (panelOeste)
         asignarIconoBoton(btnCategoria15, "/iconos/izquierda.jpg");
         asignarIconoBoton(btnCategoria16, "/iconos/derecha.jpg");
-
         // Flechas de paginación de Productos (panelGridProductos)
         asignarIconoBoton(btnProducto35, "/iconos/izquierda.jpg");
         asignarIconoBoton(btnProducto36, "/iconos/derecha.jpg");
-        
         // Teclado numérico (números 0-9)
         asignarIconoBoton(btnCero, "/iconos/n0.jpg");
         asignarIconoBoton(btnUno, "/iconos/n1.jpg");
@@ -232,7 +366,6 @@ private PanelGestion panelGestion;
         asignarIconoBoton(btnSiete, "/iconos/n7.jpg");
         asignarIconoBoton(btnOcho, "/iconos/n8.jpg");
         asignarIconoBoton(btnNueve, "/iconos/n9.jpg");
-
         // Teclado numérico (símbolos y flechas)
         asignarIconoBoton(btnArriba, "/iconos/nu.jpg");    // arriba
         asignarIconoBoton(btnAbajo, "/iconos/nd.jpg");     // abajo
@@ -241,20 +374,16 @@ private PanelGestion panelGestion;
         asignarIconoBoton(btnMas, "/iconos/np.jpg");       // más (+)
         asignarIconoBoton(btnMenos, "/iconos/nm.jpg");     // menos (-)
     }
-
         private void aplicarColorFondoPorDefecto() {
         java.awt.Color colorCrema = java.awt.Color.decode("#F8F4E9");
-
         // 1. Aplicar a los botones de Categorías (excepto flechas 15 y 16)
         aplicarColorBotonesPanel(panelOeste, colorCrema);
-
         // 2. Aplicar a los botones de Productos (excepto flechas 35 y 36)
         aplicarColorBotonesPanel(panelGridProductos, colorCrema);
     }
 
     private void aplicarColorBotonesPanel(java.awt.Container contenedor, java.awt.Color color, javax.swing.JButton... excluidos) {
         java.util.List<javax.swing.JButton> listaExcluidos = java.util.Arrays.asList(excluidos);
-
         for (java.awt.Component comp : contenedor.getComponents()) {
             if (comp instanceof javax.swing.JButton btn) {
                 if (!listaExcluidos.contains(btn)) {
@@ -268,58 +397,46 @@ private PanelGestion panelGestion;
             }
         }
     }
-    
-    
     private void asignarIconoBoton(javax.swing.JButton boton, String rutaRecurso) {
         java.net.URL url = getClass().getResource(rutaRecurso);
         if (url != null) {
             javax.swing.ImageIcon iconoOriginal = new javax.swing.ImageIcon(url);
-
             int ancho = boton.getPreferredSize().width;
             int alto = boton.getPreferredSize().height;
             if (ancho <= 0) ancho = 64;
             if (alto <= 0) alto = 64;
-
             int radio = 14;
-
             // 1. Creamos el lienzo redondeado y lo rellenamos con #F8F4E9 de base
             java.awt.image.BufferedImage imgRedondeada = new java.awt.image.BufferedImage(
                     ancho, alto, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D g2 = imgRedondeada.createGraphics();
             g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-
             java.awt.geom.RoundRectangle2D forma = new java.awt.geom.RoundRectangle2D.Float(0, 0, ancho, alto, radio, radio);
             g2.setClip(forma);
             g2.setColor(java.awt.Color.decode("#F8F4E9"));
             g2.fill(forma);
-
             g2.drawImage(iconoOriginal.getImage(), 0, 0, ancho, alto, null);
             g2.dispose();
-
             boton.setIcon(new javax.swing.ImageIcon(imgRedondeada));
             boton.setText("");
-
             javax.swing.border.Border bordeNormal = new BordeRedondeado(new java.awt.Color(150, 150, 150), 1, radio);
             javax.swing.border.Border bordePulsado = javax.swing.BorderFactory.createCompoundBorder(
                     new BordeRedondeado(new java.awt.Color(60, 120, 210), 2, radio),
                     javax.swing.BorderFactory.createEmptyBorder(2, 2, 0, 0)
             );
-
             boton.setMargin(new java.awt.Insets(0, 0, 0, 0));
             boton.setBorder(bordeNormal);
             boton.setBorderPainted(true);
             boton.setContentAreaFilled(false);
             boton.setFocusPainted(false);
             boton.setIconTextGap(0);
-
             boton.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
                 public void mousePressed(java.awt.event.MouseEvent e) {
                     if (!boton.isEnabled()) return;
                     boton.setBorder(bordePulsado);
                 }
-
                 @Override
                 public void mouseReleased(java.awt.event.MouseEvent e) {
                     if (!boton.isEnabled()) return;
@@ -332,30 +449,176 @@ private PanelGestion panelGestion;
     }
     
     private void abrirPanelGestion() {
-    if (panelGestion != null) {
-        panelGestion.setExtendedState(javax.swing.JFrame.MAXIMIZED_BOTH);
-        panelGestion.setVisible(true);
-        panelGestion.toFront();
-    } else {
-        // Respaldo por si ejecutas TriniaPOS.main() directamente sin Spring
-        new PanelGestion().setVisible(true);
+        if (panelGestion != null) {
+            java.awt.Dimension screen = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
+            panelGestion.setBounds(0, 0, screen.width, screen.height);
+            panelGestion.setVisible(true);
+            // 1. Recargar categorías
+            Integer idCatAnterior = (categoriaSeleccionada != null) ? categoriaSeleccionada.getIdCat() : null;
+            categoriaSeleccionada = null;
+            cargarCategoriasDesdeBD();
+            // 2. Si había una categoría seleccionada antes de entrar, volver a seleccionarla para refrescar sus productos
+            if (idCatAnterior != null) {
+                listaCategorias.stream()
+                        .filter(c -> c.getIdCat().equals(idCatAnterior))
+                        .findFirst()
+                        .ifPresent(this::seleccionarCategoria);
+            }
+        }
     }
-}
-
-
-
+        public void cargarCategoriasDesdeBD() {
+            if (categoriaRepository == null) return;
+            listaCategorias = categoriaRepository.findAll();
+            paginaCategorias = 0;
+            pintarPaginaCategorias();
+            if (!listaCategorias.isEmpty() && categoriaSeleccionada == null) {
+                seleccionarCategoria(listaCategorias.get(0));
+            }
+        }
+    private void pintarPaginaCategorias() {
+        javax.swing.JButton[] botonesCat = {
+            btnCategoria1, btnCategoria2, btnCategoria3, btnCategoria4, btnCategoria5, btnCategoria6, btnCategoria7,
+            btnCategoria8, btnCategoria9, btnCategoria10, btnCategoria11, btnCategoria12, btnCategoria13, btnCategoria14
+        };
+        javax.swing.JLabel[] labelsCat = {
+            labelCategoria1, labelCategoria2, labelCategoria3, labelCategoria4, labelCategoria5, labelCategoria6, labelCategoria7,
+            labelCategoria8, labelCategoria9, labelCategoria10, labelCategoria11, labelCategoria12, labelCategoria13, labelCategoria14
+        };
+        int inicio = paginaCategorias * 14;
+        java.awt.Color colorCrema = java.awt.Color.decode("#F8F4E9");
+        for (int i = 0; i < 14; i++) {
+            javax.swing.JButton btn = botonesCat[i];
+            javax.swing.JLabel lbl = labelsCat[i];
+            // Limpiar listeners previos para no acumular clics al paginar
+            for (java.awt.event.ActionListener al : btn.getActionListeners()) {
+                btn.removeActionListener(al);
+            }
+            int indiceReal = inicio + i;
+            if (indiceReal < listaCategorias.size()) {
+                com.trinia.backend.model.Categoria cat = listaCategorias.get(indiceReal);
+                btn.setEnabled(true);
+                lbl.setText("<html><center>" + cat.getNombreCat().toUpperCase() + "</center></html>");
+                if (cat.getRutaImg() != null && !cat.getRutaImg().isBlank()) {
+                    asignarIconoDesdeArchivo(btn, cat.getRutaImg());
+                } else {
+                    btn.setIcon(null);
+                    btn.setBackground(colorCrema);
+                    btn.setContentAreaFilled(true);
+                }
+                btn.addActionListener(e -> seleccionarCategoria(cat));
+            } else {
+                // Botón vacío si hay menos categorías que huecos
+                btn.setIcon(null);
+                btn.setText("");
+                btn.setBackground(colorCrema);
+                btn.setContentAreaFilled(true);
+                btn.setEnabled(false);
+                lbl.setText("");
+            }
+        }
+        // Control de flechas: solo se activan si superan las 8 categorías y hay página anterior/siguiente
+        boolean necesitaFlechas = listaCategorias.size() > 8;
+        btnCategoria15.setEnabled(necesitaFlechas && paginaCategorias > 0);
+        btnCategoria16.setEnabled(necesitaFlechas && (inicio + 14) < listaCategorias.size());
+    }
+    private void seleccionarCategoria(com.trinia.backend.model.Categoria cat) {
+        this.categoriaSeleccionada = cat;
+        jLabelCategoria.setText(cat.getNombreCat());
+        cargarProductosDeCategoria(cat.getIdCat());
+    }
+    public void cargarProductosDeCategoria(Integer idCat) {
+        if (productoRepository == null || idCat == null) return;
+        listaProductosCategoria = productoRepository.findByCategoriaIdCatAndDisponibleTrue(idCat);
+        paginaProductos = 0;
+        pintarPaginaProductos();
+    }
+    private void pintarPaginaProductos() {
+        javax.swing.JButton[] botonesProd = {
+            btnProducto1, btnProducto2, btnProducto3, btnProducto4, btnProducto5, btnProducto6,
+            btnProducto7, btnProducto8, btnProducto9, btnProducto10, btnProducto11, btnProducto12,
+            btnProducto13, btnProducto14, btnProducto15, btnProducto16, btnProducto17, btnProducto18,
+            btnProducto19, btnProducto20, btnProducto21, btnProducto22, btnProducto23, btnProducto24,
+            btnProducto25, btnProducto26, btnProducto27, btnProducto28, btnProducto29, btnProducto30,
+            btnProducto31, btnProducto32, btnProducto33, btnProducto34
+        };
+        javax.swing.JLabel[] labelsProd = {
+            labelProducto1, labelProducto2, labelProducto3, labelProducto4, labelProducto5, labelProducto6,
+            labelProducto7, labelProducto8, labelProducto9, labelProducto10, labelProducto11, labelProducto12,
+            labelProducto13, labelProducto14, labelProducto15, labelProducto16, labelProducto17, labelProducto18,
+            labelProducto19, labelProducto20, labelProducto21, labelProducto22, labelProducto23, labelProducto24,
+            labelProducto25, labelProducto26, labelProducto27, labelProducto28, labelProducto29, labelProducto30,
+            labelProducto31, labelProducto32, labelProducto33, labelProducto34
+        };
+        int inicio = paginaProductos * 34;
+        java.awt.Color colorCrema = java.awt.Color.decode("#F8F4E9");
+        for (int i = 0; i < 34; i++) {
+            javax.swing.JButton btn = botonesProd[i];
+            javax.swing.JLabel lbl = labelsProd[i];
+            for (java.awt.event.ActionListener al : btn.getActionListeners()) {
+                btn.removeActionListener(al);
+            }
+            int indiceReal = inicio + i;
+            if (indiceReal < listaProductosCategoria.size()) {
+                com.trinia.backend.model.Producto prod = listaProductosCategoria.get(indiceReal);
+                btn.setEnabled(true);
+                lbl.setText("<html><center>" + prod.getNombreProd().toUpperCase() + "</center></html>");
+                if (prod.getRutaImg() != null && !prod.getRutaImg().isBlank()) {
+                    asignarIconoDesdeArchivo(btn, prod.getRutaImg());
+                } else {
+                    btn.setIcon(null);
+                    btn.setBackground(colorCrema);
+                    btn.setContentAreaFilled(true);
+                }
+                btn.addActionListener(e -> pulsarProducto(prod));
+            } else {
+                btn.setIcon(null);
+                btn.setText("");
+                btn.setBackground(colorCrema);
+                btn.setContentAreaFilled(true);
+                btn.setEnabled(false);
+                lbl.setText("");
+            }
+        }
+        // Control de flechas de productos: solo si superan los 25 productos y hay página anterior/siguiente
+        boolean necesitaFlechas = listaProductosCategoria.size() > 25;
+        btnProducto35.setEnabled(necesitaFlechas && paginaProductos > 0);
+        btnProducto36.setEnabled(necesitaFlechas && (inicio + 34) < listaProductosCategoria.size());
+    }
+    private void asignarIconoDesdeArchivo(javax.swing.JButton boton, String rutaArchivo) {
+        java.io.File archivo = new java.io.File(rutaArchivo);
+        if (archivo.exists()) {
+            javax.swing.ImageIcon iconoOriginal = new javax.swing.ImageIcon(archivo.getAbsolutePath());
+            int ancho = boton.getPreferredSize().width > 0 ? boton.getPreferredSize().width : 64;
+            int alto = boton.getPreferredSize().height > 0 ? boton.getPreferredSize().height : 64;
+            int radio = 14;
+            java.awt.image.BufferedImage imgRedondeada = new java.awt.image.BufferedImage(ancho, alto, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g2 = imgRedondeada.createGraphics();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            java.awt.geom.RoundRectangle2D forma = new java.awt.geom.RoundRectangle2D.Float(0, 0, ancho, alto, radio, radio);
+            g2.setClip(forma);
+            g2.setColor(java.awt.Color.decode("#F8F4E9"));
+            g2.fill(forma);
+            g2.drawImage(iconoOriginal.getImage(), 0, 0, ancho, alto, null);
+            g2.dispose();
+            boton.setIcon(new javax.swing.ImageIcon(imgRedondeada));
+            boton.setContentAreaFilled(false);
+        } else {
+            boton.setIcon(null);
+            boton.setBackground(java.awt.Color.decode("#F8F4E9"));
+            boton.setContentAreaFilled(true);
+        }
+    }
     // Clase interna para dibujar el borde con esquinas redondeadas limpias
     private static class BordeRedondeado extends javax.swing.border.AbstractBorder {
         private final java.awt.Color color;
         private final int grosor;
         private final int radio;
-
         public BordeRedondeado(java.awt.Color color, int grosor, int radio) {
             this.color = color;
             this.grosor = grosor;
             this.radio = radio;
         }
-
         @Override
         public void paintBorder(java.awt.Component c, java.awt.Graphics g, int x, int y, int width, int height) {
             java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
@@ -366,15 +629,405 @@ private PanelGestion panelGestion;
             g2.dispose();
         }
     }
+    
+    private void procesarTeclaVisor(String tecla) {
+        String actual = jTextFieldNumeros.getText();
+        if ("BACK".equals(tecla)) {
+            if (!actual.isEmpty()) {
+                jTextFieldNumeros.setText(actual.substring(0, actual.length() - 1));
+            }
+            return;
+        }
+        if (",".equals(tecla)) {
+            if (actual.contains(",")) return;
+            if (actual.isEmpty()) actual = "0";
+        }
+        jTextFieldNumeros.setText(actual + tecla);
+    }
 
+    private void procesarAccionTabla(String accion) {
+        switch (accion) {
+            case "ARRIBA" -> moverSeleccionTabla(-1);
+            case "ABAJO"  -> moverSeleccionTabla(1);
+            case "MAS"    -> modificarCantidadLineaSeleccionada(true);
+            case "MENOS"  -> modificarCantidadLineaSeleccionada(false);
+        }
+    }
 
+    private void moverSeleccionTabla(int desplazamiento) {
+        int totalFilas = tableListaProductos.getRowCount();
+        if (totalFilas == 0) return;
+
+        int filaActual = tableListaProductos.getSelectedRow();
+        int nuevaFila = (filaActual == -1) ? 0 : filaActual + desplazamiento;
+
+        if (nuevaFila >= 0 && nuevaFila < totalFilas) {
+            tableListaProductos.setRowSelectionInterval(nuevaFila, nuevaFila);
+            tableListaProductos.scrollRectToVisible(tableListaProductos.getCellRect(nuevaFila, 0, true));
+        }
+    }
+
+    private void modificarCantidadLineaSeleccionada(boolean sumar) {
+        int fila = tableListaProductos.getSelectedRow();
+        if (fila < 0 || fila >= lineasActuales.size()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Selecciona primero una línea del ticket.");
+            return;
+        }
+
+        java.math.BigDecimal delta = java.math.BigDecimal.ONE;
+        String textoVisor = jTextFieldNumeros.getText().trim().replace(",", ".");
+        if (!textoVisor.isEmpty()) {
+            try {
+                java.math.BigDecimal val = new java.math.BigDecimal(textoVisor);
+                if (val.compareTo(java.math.BigDecimal.ZERO) > 0) delta = val;
+            } catch (NumberFormatException ignored) {}
+            jTextFieldNumeros.setText("");
+        }
+
+        com.trinia.backend.model.ListaComanda linea = lineasActuales.get(fila);
+        java.math.BigDecimal nuevaCantidad = sumar
+                ? linea.getCantidad().add(delta)
+                : linea.getCantidad().subtract(delta);
+
+        if (nuevaCantidad.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+            listaComandaRepository.delete(linea);
+        } else {
+            linea.setCantidad(nuevaCantidad);
+            listaComandaRepository.save(linea);
+        }
+
+        cargarComandaDeMesaActual();
+
+        int filasRestantes = tableListaProductos.getRowCount();
+        if (filasRestantes > 0) {
+            int sel = Math.min(fila, filasRestantes - 1);
+            tableListaProductos.setRowSelectionInterval(sel, sel);
+        }
+    }
+    
+    private void cambiarPrecioLineaSeleccionada() {
+        int fila = tableListaProductos.getSelectedRow();
+        if (fila < 0 || fila >= lineasActuales.size()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Selecciona primero una línea del ticket.");
+            return;
+        }
+
+        String textoPrecio = jTextFieldNumeros.getText().trim().replace(",", ".");
+        jTextFieldNumeros.setText("");
+
+        // Si el visor estaba vacío, pedimos el precio en una ventana rápida
+        if (textoPrecio.isEmpty()) {
+            String actual = lineasActuales.get(fila).getPrecioUnitario().toPlainString();
+            String entrada = javax.swing.JOptionPane.showInputDialog(
+                    this,
+                    "Nuevo precio unitario (€) para " + lineasActuales.get(fila).getProducto().getNombreProd() + ":",
+                    actual
+            );
+            if (entrada == null || entrada.trim().isEmpty()) return;
+            textoPrecio = entrada.trim().replace(",", ".");
+        }
+
+        try {
+            java.math.BigDecimal nuevoPrecio = new java.math.BigDecimal(textoPrecio);
+            if (nuevoPrecio.compareTo(java.math.BigDecimal.ZERO) < 0) throw new NumberFormatException();
+
+            com.trinia.backend.model.ListaComanda linea = lineasActuales.get(fila);
+            linea.setPrecioUnitario(nuevoPrecio);
+            listaComandaRepository.save(linea);
+
+            cargarComandaDeMesaActual();
+            tableListaProductos.setRowSelectionInterval(fila, fila);
+        } catch (NumberFormatException ex) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Importe no válido.", "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    
+    private void anularLineaSeleccionada() {
+        int fila = tableListaProductos.getSelectedRow();
+        if (fila < 0 || fila >= lineasActuales.size()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Selecciona primero la línea que deseas anular.");
+            return;
+        }
+
+        com.trinia.backend.model.ListaComanda linea = lineasActuales.get(fila);
+
+        if (linea.isEnviadoCocina()) {
+            int resp = javax.swing.JOptionPane.showConfirmDialog(
+                    this,
+                    "Este artículo ya fue enviado a cocina.\n¿Seguro que deseas anular '" + linea.getProducto().getNombreProd() + "'?",
+                    "Confirmar anulación",
+                    javax.swing.JOptionPane.YES_NO_OPTION,
+                    javax.swing.JOptionPane.WARNING_MESSAGE
+            );
+            if (resp != javax.swing.JOptionPane.YES_OPTION) return;
+        }
+
+        listaComandaRepository.delete(linea);
+
+        // Si ya no quedan más líneas en esta comanda, cerramos/eliminamos la comanda vacía para liberar la mesa
+        if (comandaActual != null && listaComandaRepository.findByComandaIdComOrderByIdDetalleAsc(comandaActual.getIdCom()).isEmpty()) {
+            comandaRepository.delete(comandaActual);
+            comandaActual = null;
+        }
+
+        cargarComandaDeMesaActual();
+
+        int filasRestantes = tableListaProductos.getRowCount();
+        if (filasRestantes > 0) {
+            int sel = Math.min(fila, filasRestantes - 1);
+            tableListaProductos.setRowSelectionInterval(sel, sel);
+        }
+    }
+    
+    private void borrarTicketActual() {
+        if (comandaActual == null || lineasActuales.isEmpty()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "No hay ningún ticket activo en esta mesa.");
+            return;
+        }
+
+        String nombreMesa = (mesaActual != null) ? mesaActual.getNombre() : "actual";
+        int confirm = javax.swing.JOptionPane.showConfirmDialog(
+                this,
+                "¿Seguro que deseas borrar todo el ticket de " + nombreMesa + "?\nSe eliminarán todas las líneas de esta cuenta.",
+                "Confirmar borrado de ticket",
+                javax.swing.JOptionPane.YES_NO_OPTION,
+                javax.swing.JOptionPane.WARNING_MESSAGE
+        );
+
+        if (confirm == javax.swing.JOptionPane.YES_OPTION) {
+            listaComandaRepository.deleteAll(lineasActuales);
+            comandaRepository.delete(comandaActual);
+            comandaActual = null;
+            lineasActuales.clear();
+            cargarComandaDeMesaActual();
+        }
+    }
+
+    private void agregarComentarioCocina() {
+        int fila = tableListaProductos.getSelectedRow();
+        if (fila < 0 || fila >= lineasActuales.size()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Selecciona primero la línea a la que quieres añadir un comentario.");
+            return;
+        }
+
+        com.trinia.backend.model.ListaComanda linea = lineasActuales.get(fila);
+        String comentarioActual = (linea.getComentario() != null) ? linea.getComentario() : "";
+
+        String nuevoComentario = (String) javax.swing.JOptionPane.showInputDialog(
+                this,
+                "Comentario de cocina para '" + linea.getProducto().getNombreProd() + "':\n(Déjalo en blanco para quitar el comentario)",
+                "Comentario a cocina",
+                javax.swing.JOptionPane.PLAIN_MESSAGE,
+                null,
+                null,
+                comentarioActual
+        );
+
+        // Si el usuario pulsa Cancelar, no modificamos nada
+        if (nuevoComentario == null) return;
+
+        String textoLimpio = nuevoComentario.trim();
+        linea.setComentario(textoLimpio.isEmpty() ? null : textoLimpio);
+        listaComandaRepository.save(linea);
+
+        cargarComandaDeMesaActual();
+        tableListaProductos.setRowSelectionInterval(fila, fila);
+    }
+
+    private void enviarPedidoACocina() {
+        if (comandaActual == null || lineasActuales.isEmpty()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "No hay ningún artículo en el ticket para enviar a cocina.");
+            return;
+        }
+
+        java.util.List<com.trinia.backend.model.ListaComanda> pendientes = new java.util.ArrayList<>();
+        for (com.trinia.backend.model.ListaComanda linea : lineasActuales) {
+            if (!linea.isEnviadoCocina()) {
+                pendientes.add(linea);
+            }
+        }
+
+        if (pendientes.isEmpty()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Todos los artículos de este ticket ya fueron enviados a cocina.", "Sin pendientes", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        // Construir resumen de comanda para cocina/barra
+        StringBuilder ticketCocina = new StringBuilder();
+        String zonaMesa = (mesaActual != null) ? mesaActual.getZona() + " - " + mesaActual.getNombre() : "Barra";
+        String camarero = (sesionService.getUsuarioActual() != null) ? sesionService.getUsuarioActual().getNombre() : "";
+        String hora = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+
+        ticketCocina.append("====================================\n");
+        ticketCocina.append("        COMANDA DE COCINA\n");
+        ticketCocina.append("====================================\n");
+        ticketCocina.append("Mesa: ").append(zonaMesa).append("\n");
+        ticketCocina.append("Atiende: ").append(camarero).append("   Hora: ").append(hora).append("\n");
+        ticketCocina.append("------------------------------------\n");
+
+        for (com.trinia.backend.model.ListaComanda l : pendientes) {
+            String cant = l.getCantidad().stripTrailingZeros().toPlainString();
+            ticketCocina.append(cant).append("x  ").append(l.getProducto().getNombreProd().toUpperCase()).append("\n");
+            if (l.getComentario() != null && !l.getComentario().isBlank()) {
+                ticketCocina.append("    -> NOTA: ").append(l.getComentario()).append("\n");
+            }
+            l.setEnviadoCocina(true);
+        }
+        ticketCocina.append("====================================\n");
+
+        // Guardar estado enviado en MySQL y refrescar tabla (aparecerá ✔ en la columna E)
+        listaComandaRepository.saveAll(pendientes);
+        cargarComandaDeMesaActual();
+
+        javax.swing.JTextArea area = new javax.swing.JTextArea(ticketCocina.toString());
+        area.setFont(new java.awt.Font("Monospaced", java.awt.Font.BOLD, 14));
+        area.setEditable(false);
+        javax.swing.JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(area), "Pedido marchado a cocina", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+    }
+    
+    private void cerrarTicketRapidoEfectivo() {
+        if (comandaActual == null || lineasActuales.isEmpty()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "No hay ningún ticket activo para cerrar.");
+            return;
+        }
+
+        java.math.BigDecimal total = java.math.BigDecimal.ZERO;
+        for (com.trinia.backend.model.ListaComanda l : lineasActuales) {
+            total = total.add(l.getPrecioUnitario().multiply(l.getCantidad()));
+        }
+
+        java.time.LocalDateTime ahora = java.time.LocalDateTime.now();
+
+        // 1. Guardar cobro directo en Efectivo exacto
+        com.trinia.backend.model.Cobro cobro = new com.trinia.backend.model.Cobro();
+        cobro.setComanda(comandaActual);
+        cobro.setMetodo("Efectivo");
+        cobro.setImporte(total);
+        cobroRepository.save(cobro);
+
+        // 2. Cerrar la comanda en MySQL
+        comandaActual.setEstado("COBRADA");
+        comandaActual.setFechaCobro(ahora);
+        if (sesionService != null && sesionService.getUsuarioActual() != null) {
+            comandaActual.setUsuario(sesionService.getUsuarioActual());
+        }
+        comandaRepository.save(comandaActual);
+
+        // 3. Emitir factura simplificada con los datos de empresa.properties
+        java.util.Properties emp = (empresaConfigService != null) ? empresaConfigService.cargarDatos() : new java.util.Properties();
+        StringBuilder sb = new StringBuilder();
+        sb.append("========================================\n");
+        sb.append("  ").append(emp.getProperty("empresa.nombreComercial", "TRINIA POS").toUpperCase()).append("\n");
+        if (!emp.getProperty("empresa.razonSocial", "").isEmpty()) sb.append("  ").append(emp.getProperty("empresa.razonSocial")).append("\n");
+        if (!emp.getProperty("empresa.cif", "").isEmpty()) sb.append("  NIF/CIF: ").append(emp.getProperty("empresa.cif")).append("\n");
+        if (!emp.getProperty("empresa.direccion", "").isEmpty()) sb.append("  ").append(emp.getProperty("empresa.direccion")).append("\n");
+        String cpPob = (emp.getProperty("empresa.cp", "") + " " + emp.getProperty("empresa.poblacion", "")).trim();
+        if (!cpPob.isEmpty()) sb.append("  ").append(cpPob).append("\n");
+        if (!emp.getProperty("empresa.telefono", "").isEmpty()) sb.append("  Tel: ").append(emp.getProperty("empresa.telefono")).append("\n");
+        sb.append("----------------------------------------\n");
+        sb.append("Ticket Nº: ").append(comandaActual.getIdCom()).append("\n");
+        sb.append("Fecha: ").append(ahora.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))).append("\n");
+        if (comandaActual.getMesa() != null) {
+            sb.append("Mesa: ").append(comandaActual.getMesa().getZona()).append(" - ").append(comandaActual.getMesa().getNombre()).append("\n");
+        }
+        if (comandaActual.getUsuario() != null) {
+            sb.append("Ha sido atendido por: ").append(comandaActual.getUsuario().getNombre()).append("\n");
+        }
+        sb.append("----------------------------------------\n");
+        for (com.trinia.backend.model.ListaComanda l : lineasActuales) {
+            java.math.BigDecimal sub = l.getPrecioUnitario().multiply(l.getCantidad());
+            sb.append(String.format("%-4s %-22s %8.2f €\n",
+                    l.getCantidad().stripTrailingZeros().toPlainString() + "x",
+                    l.getProducto().getNombreProd(),
+                    sub));
+        }
+        sb.append("----------------------------------------\n");
+        sb.append(String.format("TOTAL IVA INCLUIDO:         %8.2f €\n", total));
+        sb.append(String.format("  Pago Efectivo:            %8.2f €\n", total));
+        sb.append("----------------------------------------\n");
+        sb.append("  ").append(emp.getProperty("empresa.pieTicket", "¡Gracias por su visita!")).append("\n");
+        sb.append("========================================\n");
+
+        javax.swing.JTextArea area = new javax.swing.JTextArea(sb.toString());
+        area.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 13));
+        area.setEditable(false);
+        javax.swing.JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(area), "Factura Simplificada", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+
+        // 4. Limpiar tabla y total en TriniaPOS
+        cargarComandaDeMesaActual();
+    }
+
+    private void abrirCajonPortamonedas() {
+        String empleado = (sesionService != null && sesionService.getUsuarioActual() != null)
+                ? sesionService.getUsuarioActual().getNombre()
+                : "Usuario actual";
+
+        // En un entorno con impresora ESC/POS conectada por puerto serie/USB se enviaría el comando:
+        // byte[] comandoApertura = {0x1B, 0x70, 0x00, 0x19, (byte) 0xFA};
+        java.awt.Toolkit.getDefaultToolkit().beep(); // Señal sonora de confirmación
+        javax.swing.JOptionPane.showMessageDialog(
+                this,
+                "Impulso enviado: Cajón portamonedas abierto.\nRegistrado por: " + empleado,
+                "Apertura de Cajón",
+                javax.swing.JOptionPane.INFORMATION_MESSAGE
+        );
+    }
+
+    private void imprimirPrecuentaActual() {
+        if (comandaActual == null || lineasActuales.isEmpty()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "No hay ningún ticket en pantalla para imprimir.");
+            return;
+        }
+
+        java.util.Properties emp = (empresaConfigService != null) ? empresaConfigService.cargarDatos() : new java.util.Properties();
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("========================================\n");
+        sb.append("  ").append(emp.getProperty("empresa.nombreComercial", "TRINIA POS").toUpperCase()).append("\n");
+        if (!emp.getProperty("empresa.razonSocial", "").isEmpty()) sb.append("  ").append(emp.getProperty("empresa.razonSocial")).append("\n");
+        if (!emp.getProperty("empresa.cif", "").isEmpty()) sb.append("  NIF/CIF: ").append(emp.getProperty("empresa.cif")).append("\n");
+        if (!emp.getProperty("empresa.direccion", "").isEmpty()) sb.append("  ").append(emp.getProperty("empresa.direccion")).append("\n");
+        String cpPob = (emp.getProperty("empresa.cp", "") + " " + emp.getProperty("empresa.poblacion", "")).trim();
+        if (!cpPob.isEmpty()) sb.append("  ").append(cpPob).append("\n");
+        if (!emp.getProperty("empresa.telefono", "").isEmpty()) sb.append("  Tel: ").append(emp.getProperty("empresa.telefono")).append("\n");
+        sb.append("----------------------------------------\n");
+        sb.append("        PRE-CUENTA / PROFORMA\n");
+        sb.append("----------------------------------------\n");
+        sb.append("Comanda Nº: ").append(comandaActual.getIdCom()).append("\n");
+        sb.append("Fecha: ").append(java.time.LocalDateTime.now().format(fmt)).append("\n");
+        if (mesaActual != null) {
+            sb.append("Mesa: ").append(mesaActual.getZona()).append(" - ").append(mesaActual.getNombre()).append("\n");
+        }
+        if (sesionService != null && sesionService.getUsuarioActual() != null) {
+            sb.append("Ha sido atendido por: ").append(sesionService.getUsuarioActual().getNombre()).append("\n");
+        }
+        sb.append("----------------------------------------\n");
+
+        java.math.BigDecimal total = java.math.BigDecimal.ZERO;
+        for (com.trinia.backend.model.ListaComanda l : lineasActuales) {
+            java.math.BigDecimal sub = l.getPrecioUnitario().multiply(l.getCantidad());
+            total = total.add(sub);
+            sb.append(String.format("%-4s %-22s %8.2f €\n",
+                    l.getCantidad().stripTrailingZeros().toPlainString() + "x",
+                    l.getProducto().getNombreProd(),
+                    sub));
+        }
+
+        sb.append("----------------------------------------\n");
+        sb.append(String.format("TOTAL A PAGAR (IVA INC.):   %8.2f €\n", total));
+        sb.append("----------------------------------------\n");
+        sb.append("  Documento no válido como factura\n");
+        sb.append("  ").append(emp.getProperty("empresa.pieTicket", "¡Gracias por su visita!")).append("\n");
+        sb.append("========================================\n");
+
+        javax.swing.JTextArea area = new javax.swing.JTextArea(sb.toString());
+        area.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 13));
+        area.setEditable(false);
+        javax.swing.JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(area), "Pre-cuenta / Proforma", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+    }
 
     
-    /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
-     */
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
@@ -519,33 +1172,33 @@ private PanelGestion panelGestion;
         labelProducto35 = new javax.swing.JLabel();
         labelProducto36 = new javax.swing.JLabel();
         panelEste = new javax.swing.JPanel();
-        btnBarra = new javax.swing.JButton();
         btnMesas = new javax.swing.JButton();
-        labelBarra = new javax.swing.JLabel();
+        btnBarra = new javax.swing.JButton();
         labelMesas = new javax.swing.JLabel();
-        btnUsuario = new javax.swing.JButton();
+        labelBarra = new javax.swing.JLabel();
         btnPrecio = new javax.swing.JButton();
-        labelUsuario = new javax.swing.JLabel();
+        btnUsuario = new javax.swing.JButton();
         labelPrecio = new javax.swing.JLabel();
-        btnBorrarTiquet = new javax.swing.JButton();
+        labelUsuario = new javax.swing.JLabel();
         btnAnularLinea = new javax.swing.JButton();
-        labelBorrarTiquet = new javax.swing.JLabel();
+        btnBorrarTiquet = new javax.swing.JButton();
         labelAnularLinea = new javax.swing.JLabel();
-        btnComentarioCocina = new javax.swing.JButton();
+        labelBorrarTiquet = new javax.swing.JLabel();
         btnPedidoCocina = new javax.swing.JButton();
-        labelComentcocina = new javax.swing.JLabel();
+        btnComentarioCocina = new javax.swing.JButton();
         labelPedidoCocina = new javax.swing.JLabel();
-        btnAbrirCajon = new javax.swing.JButton();
+        labelComentcocina = new javax.swing.JLabel();
         btnCobro = new javax.swing.JButton();
-        jLabelAbrirCajon = new javax.swing.JLabel();
+        btnAbrirCajon = new javax.swing.JButton();
         jLabelCobro = new javax.swing.JLabel();
-        btnCerrarTiquet = new javax.swing.JButton();
+        jLabelAbrirCajon = new javax.swing.JLabel();
         btnImprTiquet = new javax.swing.JButton();
-        jLabelCerrarTiquet = new javax.swing.JLabel();
+        btnCerrarTiquet = new javax.swing.JButton();
         jLabelImpTiquet = new javax.swing.JLabel();
-        btnModificar = new javax.swing.JButton();
+        jLabelCerrarTiquet = new javax.swing.JLabel();
+        btnCierreCaja = new javax.swing.JButton();
         btnMasOpciones = new javax.swing.JButton();
-        jLabelModificar = new javax.swing.JLabel();
+        jLabelCierreCaja = new javax.swing.JLabel();
         jLabel13 = new javax.swing.JLabel();
         btnPanelGestion = new javax.swing.JButton();
         btnSalir = new javax.swing.JButton();
@@ -776,15 +1429,20 @@ private PanelGestion panelGestion;
 
         tableListaProductos.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
-                {null, null, null, null},
-                {null, null, null, null},
-                {null, null, null, null},
-                {null, null, null, null}
+
             },
             new String [] {
-                "Title 1", "Title 2", "Title 3", "Title 4"
+                "E", "C", "Ud.", "Descripción", "Precio", "Total"
             }
-        ));
+        ) {
+            boolean[] canEdit = new boolean [] {
+                false, false, false, false, false, false
+            };
+
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return canEdit [columnIndex];
+            }
+        });
         jScrollPane1.setViewportView(tableListaProductos);
 
         jPanelNorteComanda.add(jScrollPane1, java.awt.BorderLayout.CENTER);
@@ -798,11 +1456,8 @@ private PanelGestion panelGestion;
 
         panelNumerico.setLayout(new java.awt.BorderLayout());
 
-        jTextFieldNumeros.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jTextFieldNumerosActionPerformed(evt);
-            }
-        });
+        jTextFieldNumeros.setEditable(false);
+        jTextFieldNumeros.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
 
         javax.swing.GroupLayout jPanelNumerosLayout = new javax.swing.GroupLayout(jPanelNumeros);
         jPanelNumeros.setLayout(jPanelNumerosLayout);
@@ -831,54 +1486,119 @@ private PanelGestion panelGestion;
 
         btnArriba.setForeground(new java.awt.Color(248, 244, 233));
         btnArriba.setText("↑");
+        btnArriba.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnArribaActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnArriba);
 
         btnSiete.setForeground(new java.awt.Color(248, 244, 233));
         btnSiete.setText("7");
+        btnSiete.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnSieteActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnSiete);
 
         btnOcho.setForeground(new java.awt.Color(248, 244, 233));
         btnOcho.setText("8");
+        btnOcho.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnOchoActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnOcho);
 
         btnNueve.setForeground(new java.awt.Color(248, 244, 233));
         btnNueve.setText("9");
+        btnNueve.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnNueveActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnNueve);
 
         btnAbajo.setForeground(new java.awt.Color(248, 244, 233));
         btnAbajo.setText("↓");
+        btnAbajo.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnAbajoActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnAbajo);
 
         btnCuatro.setForeground(new java.awt.Color(248, 244, 233));
         btnCuatro.setText("4");
+        btnCuatro.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnCuatroActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnCuatro);
 
         btnCinco.setForeground(new java.awt.Color(248, 244, 233));
         btnCinco.setText("5");
+        btnCinco.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnCincoActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnCinco);
 
         btnSeis.setForeground(new java.awt.Color(248, 244, 233));
         btnSeis.setText("6");
+        btnSeis.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnSeisActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnSeis);
 
         btnMas.setForeground(new java.awt.Color(248, 244, 233));
         btnMas.setText("+");
+        btnMas.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnMasActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnMas);
 
         btnUno.setForeground(new java.awt.Color(248, 244, 233));
         btnUno.setText("1");
+        btnUno.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnUnoActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnUno);
 
         btnDos.setForeground(new java.awt.Color(248, 244, 233));
         btnDos.setText("2");
+        btnDos.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnDosActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnDos);
 
         btnTres.setForeground(new java.awt.Color(248, 244, 233));
         btnTres.setText("3");
+        btnTres.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnTresActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnTres);
 
         btnMenos.setForeground(new java.awt.Color(248, 244, 233));
         btnMenos.setText("-");
+        btnMenos.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnMenosActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnMenos);
 
         btnCero.setForeground(new java.awt.Color(248, 244, 233));
@@ -892,6 +1612,11 @@ private PanelGestion panelGestion;
 
         btnComa.setForeground(new java.awt.Color(248, 244, 233));
         btnComa.setText(",");
+        btnComa.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnComaActionPerformed(evt);
+            }
+        });
         jPanelBotones.add(btnComa);
 
         btnBorrar.setForeground(new java.awt.Color(248, 244, 233));
@@ -1131,10 +1856,20 @@ private PanelGestion panelGestion;
 
         btnProducto35.setForeground(new java.awt.Color(248, 244, 233));
         btnProducto35.setText("←");
+        btnProducto35.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnProducto35ActionPerformed(evt);
+            }
+        });
         panelGridProductos.add(btnProducto35);
 
         btnProducto36.setForeground(new java.awt.Color(248, 244, 233));
         btnProducto36.setText("→");
+        btnProducto36.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnProducto36ActionPerformed(evt);
+            }
+        });
         panelGridProductos.add(btnProducto36);
 
         labelProducto25.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
@@ -1193,14 +1928,6 @@ private PanelGestion panelGestion;
 
         panelEste.setLayout(new java.awt.GridLayout(16, 2, 4, 4));
 
-        btnBarra.setForeground(new java.awt.Color(248, 244, 233));
-        btnBarra.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnBarraActionPerformed(evt);
-            }
-        });
-        panelEste.add(btnBarra);
-
         btnMesas.setForeground(new java.awt.Color(248, 244, 233));
         btnMesas.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -1209,107 +1936,170 @@ private PanelGestion panelGestion;
         });
         panelEste.add(btnMesas);
 
-        labelBarra.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
-        labelBarra.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        labelBarra.setText("<html><center>BARRA<br>(C. RÁPIDA)</center></html>");
-        panelEste.add(labelBarra);
+        btnBarra.setForeground(new java.awt.Color(248, 244, 233));
+        btnBarra.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnBarraActionPerformed(evt);
+            }
+        });
+        panelEste.add(btnBarra);
 
         labelMesas.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
         labelMesas.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelMesas.setText("<html><center>MESAS Y<br>CUENTAS</center></html>");
         panelEste.add(labelMesas);
 
-        btnUsuario.setForeground(new java.awt.Color(248, 244, 233));
-        panelEste.add(btnUsuario);
+        labelBarra.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
+        labelBarra.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelBarra.setText("<html><center>BARRA<br>(C. RÁPIDA)</center></html>");
+        panelEste.add(labelBarra);
 
         btnPrecio.setForeground(new java.awt.Color(248, 244, 233));
+        btnPrecio.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnPrecioActionPerformed(evt);
+            }
+        });
         panelEste.add(btnPrecio);
 
-        labelUsuario.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
-        labelUsuario.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        labelUsuario.setText("<html><center>CAMBIAR<br>USUARIO</center></html>");
-        panelEste.add(labelUsuario);
+        btnUsuario.setForeground(new java.awt.Color(248, 244, 233));
+        btnUsuario.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnUsuarioActionPerformed(evt);
+            }
+        });
+        panelEste.add(btnUsuario);
 
         labelPrecio.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
         labelPrecio.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelPrecio.setText("<html><center>PRECIO</center></html>");
         panelEste.add(labelPrecio);
 
-        btnBorrarTiquet.setForeground(new java.awt.Color(248, 244, 233));
-        panelEste.add(btnBorrarTiquet);
+        labelUsuario.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
+        labelUsuario.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelUsuario.setText("<html><center>CAMBIAR<br>USUARIO</center></html>");
+        panelEste.add(labelUsuario);
 
         btnAnularLinea.setForeground(new java.awt.Color(248, 244, 233));
+        btnAnularLinea.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnAnularLineaActionPerformed(evt);
+            }
+        });
         panelEste.add(btnAnularLinea);
 
-        labelBorrarTiquet.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
-        labelBorrarTiquet.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        labelBorrarTiquet.setText("<html><center>BORRAR<br>TICKET</center></html>");
-        panelEste.add(labelBorrarTiquet);
+        btnBorrarTiquet.setForeground(new java.awt.Color(248, 244, 233));
+        btnBorrarTiquet.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnBorrarTiquetActionPerformed(evt);
+            }
+        });
+        panelEste.add(btnBorrarTiquet);
 
         labelAnularLinea.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
         labelAnularLinea.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelAnularLinea.setText("<html><center>ANULAR LÍNEA</center></html>");
         panelEste.add(labelAnularLinea);
 
-        btnComentarioCocina.setForeground(new java.awt.Color(248, 244, 233));
-        panelEste.add(btnComentarioCocina);
+        labelBorrarTiquet.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
+        labelBorrarTiquet.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelBorrarTiquet.setText("<html><center>BORRAR<br>TICKET</center></html>");
+        panelEste.add(labelBorrarTiquet);
 
         btnPedidoCocina.setForeground(new java.awt.Color(248, 244, 233));
+        btnPedidoCocina.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnPedidoCocinaActionPerformed(evt);
+            }
+        });
         panelEste.add(btnPedidoCocina);
 
-        labelComentcocina.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
-        labelComentcocina.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        labelComentcocina.setText("<html><center>COMENTARIO<br>A COCINA</center></html>");
-        panelEste.add(labelComentcocina);
+        btnComentarioCocina.setForeground(new java.awt.Color(248, 244, 233));
+        btnComentarioCocina.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnComentarioCocinaActionPerformed(evt);
+            }
+        });
+        panelEste.add(btnComentarioCocina);
 
         labelPedidoCocina.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
         labelPedidoCocina.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelPedidoCocina.setText("<html><center>PEDIDO A<br>COCINA</center></html>");
         panelEste.add(labelPedidoCocina);
 
-        btnAbrirCajon.setForeground(new java.awt.Color(248, 244, 233));
-        panelEste.add(btnAbrirCajon);
+        labelComentcocina.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
+        labelComentcocina.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelComentcocina.setText("<html><center>COMENTARIO<br>A COCINA</center></html>");
+        panelEste.add(labelComentcocina);
 
         btnCobro.setForeground(new java.awt.Color(248, 244, 233));
+        btnCobro.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnCobroActionPerformed(evt);
+            }
+        });
         panelEste.add(btnCobro);
 
-        jLabelAbrirCajon.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
-        jLabelAbrirCajon.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabelAbrirCajon.setText("<html><center>ABRIR CAJÓN<br>DE MONEDAS</center></html>");
-        panelEste.add(jLabelAbrirCajon);
+        btnAbrirCajon.setForeground(new java.awt.Color(248, 244, 233));
+        btnAbrirCajon.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnAbrirCajonActionPerformed(evt);
+            }
+        });
+        panelEste.add(btnAbrirCajon);
 
         jLabelCobro.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
         jLabelCobro.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         jLabelCobro.setText("<html><center>COBROS</center></html>");
         panelEste.add(jLabelCobro);
 
-        btnCerrarTiquet.setForeground(new java.awt.Color(248, 244, 233));
-        panelEste.add(btnCerrarTiquet);
+        jLabelAbrirCajon.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
+        jLabelAbrirCajon.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        jLabelAbrirCajon.setText("<html><center>ABRIR CAJÓN<br>DE MONEDAS</center></html>");
+        panelEste.add(jLabelAbrirCajon);
 
         btnImprTiquet.setForeground(new java.awt.Color(248, 244, 233));
+        btnImprTiquet.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnImprTiquetActionPerformed(evt);
+            }
+        });
         panelEste.add(btnImprTiquet);
 
-        jLabelCerrarTiquet.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
-        jLabelCerrarTiquet.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabelCerrarTiquet.setText("<html><center>CERRAR<br>TICKET</center></html>");
-        panelEste.add(jLabelCerrarTiquet);
+        btnCerrarTiquet.setForeground(new java.awt.Color(248, 244, 233));
+        btnCerrarTiquet.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnCerrarTiquetActionPerformed(evt);
+            }
+        });
+        panelEste.add(btnCerrarTiquet);
 
         jLabelImpTiquet.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
         jLabelImpTiquet.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         jLabelImpTiquet.setText("<html><center>IMPRIMIR<br>TICKET</center></html>");
         panelEste.add(jLabelImpTiquet);
 
-        btnModificar.setForeground(new java.awt.Color(248, 244, 233));
-        panelEste.add(btnModificar);
+        jLabelCerrarTiquet.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
+        jLabelCerrarTiquet.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        jLabelCerrarTiquet.setText("<html><center>CERRAR<br>TICKET</center></html>");
+        panelEste.add(jLabelCerrarTiquet);
+
+        btnCierreCaja.setForeground(new java.awt.Color(248, 244, 233));
+        btnCierreCaja.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                btnCierreCajaActionPerformed(evt);
+            }
+        });
+        panelEste.add(btnCierreCaja);
 
         btnMasOpciones.setForeground(new java.awt.Color(248, 244, 233));
         btnMasOpciones.setText("→");
         panelEste.add(btnMasOpciones);
 
-        jLabelModificar.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
-        jLabelModificar.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabelModificar.setText("<html><center>MODIFICAR<br>MENÚ / COMB</center></html>");
-        panelEste.add(jLabelModificar);
+        jLabelCierreCaja.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
+        jLabelCierreCaja.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        jLabelCierreCaja.setText("<html><center>CIERRE<br>DE CAJA</center></html>");
+        panelEste.add(jLabelCierreCaja);
 
         jLabel13.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         panelEste.add(jLabel13);
@@ -1348,20 +2138,23 @@ private PanelGestion panelGestion;
     }// </editor-fold>//GEN-END:initComponents
 
     private void btnBarraActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBarraActionPerformed
-        // TODO add your handling code here:
+        if (mesaRepository != null) {
+            mesaRepository.findByZonaOrderByIdMesaAsc("Barra")
+                    .stream()
+                    .findFirst()
+                    .ifPresent(this::seleccionarMesa);
+        }
     }//GEN-LAST:event_btnBarraActionPerformed
 
-    private void jTextFieldNumerosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextFieldNumerosActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_jTextFieldNumerosActionPerformed
-
     private void btnMesasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnMesasActionPerformed
-        // TODO add your handling code here:
+        if (selectorMesas != null) {
+            String zonaActual = (mesaActual != null) ? mesaActual.getZona() : "Barra";
+            com.trinia.backend.model.Mesa elegida = selectorMesas.abrirYSeleccionar(this, zonaActual);
+            if (elegida != null) {
+                seleccionarMesa(elegida);
+            }
+        }
     }//GEN-LAST:event_btnMesasActionPerformed
-
-    private void btnCeroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCeroActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCeroActionPerformed
 
     private void btnProducto5ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnProducto5ActionPerformed
         // TODO add your handling code here:
@@ -1424,11 +2217,17 @@ private PanelGestion panelGestion;
     }//GEN-LAST:event_btnCategoria14ActionPerformed
 
     private void btnCategoria15ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria15ActionPerformed
-        // TODO add your handling code here:
+        if (paginaCategorias > 0) {
+            paginaCategorias--;
+            pintarPaginaCategorias();
+        }
     }//GEN-LAST:event_btnCategoria15ActionPerformed
 
     private void btnCategoria16ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria16ActionPerformed
-        // TODO add your handling code here:
+        if ((paginaCategorias + 1) * 14 < listaCategorias.size()) {
+            paginaCategorias++;
+            pintarPaginaCategorias();
+        }
     }//GEN-LAST:event_btnCategoria16ActionPerformed
 
     private void btnProducto17ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnProducto17ActionPerformed
@@ -1444,16 +2243,149 @@ private PanelGestion panelGestion;
     }//GEN-LAST:event_btnSalirActionPerformed
 
     private void btnBorrarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBorrarActionPerformed
-        // TODO add your handling code here:
+        procesarTeclaVisor("BACK");
     }//GEN-LAST:event_btnBorrarActionPerformed
 
     private void btnPanelGestionActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPanelGestionActionPerformed
         abrirPanelGestion();
     }//GEN-LAST:event_btnPanelGestionActionPerformed
 
-    /**
-     * @param args the command line arguments
-     */
+    private void btnProducto35ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnProducto35ActionPerformed
+        if (paginaProductos > 0) {
+            paginaProductos--;
+            pintarPaginaProductos();
+        }
+    }//GEN-LAST:event_btnProducto35ActionPerformed
+
+    private void btnProducto36ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnProducto36ActionPerformed
+        if ((paginaProductos + 1) * 34 < listaProductosCategoria.size()) {
+            paginaProductos++;
+            pintarPaginaProductos();
+        }
+    }//GEN-LAST:event_btnProducto36ActionPerformed
+
+    private void btnUsuarioActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnUsuarioActionPerformed
+        if (selectorUsuarios != null) {
+            com.trinia.backend.model.Usuario elegido = selectorUsuarios.abrirYSeleccionar(this);
+            if (elegido != null) {
+                sesionService.setUsuarioActual(elegido);
+                labelUsuarioActual.setText(elegido.getNombre() + "   |   " + elegido.getRol());
+            }
+        }
+    }//GEN-LAST:event_btnUsuarioActionPerformed
+
+    private void btnArribaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnArribaActionPerformed
+        procesarAccionTabla("ARRIBA");
+    }//GEN-LAST:event_btnArribaActionPerformed
+
+    private void btnCeroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCeroActionPerformed
+        procesarTeclaVisor("0");
+    }//GEN-LAST:event_btnCeroActionPerformed
+
+    private void btnUnoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnUnoActionPerformed
+        procesarTeclaVisor("1");
+    }//GEN-LAST:event_btnUnoActionPerformed
+
+    private void btnDosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnDosActionPerformed
+        procesarTeclaVisor("2");
+    }//GEN-LAST:event_btnDosActionPerformed
+
+    private void btnTresActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnTresActionPerformed
+        procesarTeclaVisor("3");
+    }//GEN-LAST:event_btnTresActionPerformed
+
+    private void btnCuatroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCuatroActionPerformed
+        procesarTeclaVisor("4");
+    }//GEN-LAST:event_btnCuatroActionPerformed
+
+    private void btnCincoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCincoActionPerformed
+        procesarTeclaVisor("5");
+    }//GEN-LAST:event_btnCincoActionPerformed
+
+    private void btnSeisActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnSeisActionPerformed
+        procesarTeclaVisor("6");
+    }//GEN-LAST:event_btnSeisActionPerformed
+
+    private void btnSieteActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnSieteActionPerformed
+        procesarTeclaVisor("7");
+    }//GEN-LAST:event_btnSieteActionPerformed
+
+    private void btnOchoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnOchoActionPerformed
+        procesarTeclaVisor("8");
+    }//GEN-LAST:event_btnOchoActionPerformed
+
+    private void btnNueveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNueveActionPerformed
+        procesarTeclaVisor("9");
+    }//GEN-LAST:event_btnNueveActionPerformed
+
+    private void btnComaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnComaActionPerformed
+        procesarTeclaVisor(",");
+    }//GEN-LAST:event_btnComaActionPerformed
+
+    private void btnAbajoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAbajoActionPerformed
+        procesarAccionTabla("ABAJO");
+    }//GEN-LAST:event_btnAbajoActionPerformed
+
+    private void btnMasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnMasActionPerformed
+        procesarAccionTabla("MAS");
+    }//GEN-LAST:event_btnMasActionPerformed
+
+    private void btnMenosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnMenosActionPerformed
+        procesarAccionTabla("MENOS");
+    }//GEN-LAST:event_btnMenosActionPerformed
+
+    private void btnPrecioActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPrecioActionPerformed
+        cambiarPrecioLineaSeleccionada();
+    }//GEN-LAST:event_btnPrecioActionPerformed
+
+    private void btnAnularLineaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAnularLineaActionPerformed
+        anularLineaSeleccionada();
+    }//GEN-LAST:event_btnAnularLineaActionPerformed
+
+    private void btnBorrarTiquetActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBorrarTiquetActionPerformed
+        borrarTicketActual();
+    }//GEN-LAST:event_btnBorrarTiquetActionPerformed
+
+    private void btnComentarioCocinaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnComentarioCocinaActionPerformed
+        agregarComentarioCocina();
+    }//GEN-LAST:event_btnComentarioCocinaActionPerformed
+
+    private void btnPedidoCocinaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnPedidoCocinaActionPerformed
+        enviarPedidoACocina();
+    }//GEN-LAST:event_btnPedidoCocinaActionPerformed
+
+    private void btnCobroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCobroActionPerformed
+        if (comandaActual == null || lineasActuales.isEmpty()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "No hay ningún ticket activo para cobrar.");
+            return;
+        }
+        if (ventanaCobros != null) {
+            boolean cobrado = ventanaCobros.abrirYProcesarCobro(this, comandaActual, lineasActuales);
+            if (cobrado) {
+                // Refresca la tabla del ticket (quedará limpia porque la comanda pasó a COBRADA)
+                cargarComandaDeMesaActual();
+            }
+        }
+    }//GEN-LAST:event_btnCobroActionPerformed
+
+    private void btnCerrarTiquetActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCerrarTiquetActionPerformed
+        cerrarTicketRapidoEfectivo();
+    }//GEN-LAST:event_btnCerrarTiquetActionPerformed
+
+    private void btnCierreCajaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCierreCajaActionPerformed
+        if (ventanaCierreCaja != null) {
+            ventanaCierreCaja.abrirCierreTurnoActual(this);
+        }
+    }//GEN-LAST:event_btnCierreCajaActionPerformed
+
+    private void btnImprTiquetActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnImprTiquetActionPerformed
+        imprimirPrecuentaActual();
+    }//GEN-LAST:event_btnImprTiquetActionPerformed
+
+    private void btnAbrirCajonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnAbrirCajonActionPerformed
+        abrirCajonPortamonedas();
+    }//GEN-LAST:event_btnAbrirCajonActionPerformed
+
     public static void main(String args[]) {
         /* Set the Nimbus look and feel */
         //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
@@ -1485,7 +2417,6 @@ private PanelGestion panelGestion;
             }
         });
     }
-
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnAbajo;
     private javax.swing.JButton btnAbrirCajon;
@@ -1512,6 +2443,7 @@ private PanelGestion panelGestion;
     private javax.swing.JButton btnCategoria9;
     private javax.swing.JButton btnCero;
     private javax.swing.JButton btnCerrarTiquet;
+    private javax.swing.JButton btnCierreCaja;
     private javax.swing.JButton btnCinco;
     private javax.swing.JButton btnCobro;
     private javax.swing.JButton btnComa;
@@ -1523,7 +2455,6 @@ private PanelGestion panelGestion;
     private javax.swing.JButton btnMasOpciones;
     private javax.swing.JButton btnMenos;
     private javax.swing.JButton btnMesas;
-    private javax.swing.JButton btnModificar;
     private javax.swing.JButton btnNueve;
     private javax.swing.JButton btnOcho;
     private javax.swing.JButton btnPanelGestion;
@@ -1575,9 +2506,9 @@ private PanelGestion panelGestion;
     private javax.swing.JLabel jLabelAbrirCajon;
     private javax.swing.JLabel jLabelCategoria;
     private javax.swing.JLabel jLabelCerrarTiquet;
+    private javax.swing.JLabel jLabelCierreCaja;
     private javax.swing.JLabel jLabelCobro;
     private javax.swing.JLabel jLabelImpTiquet;
-    private javax.swing.JLabel jLabelModificar;
     private javax.swing.JLabel jLabelPanelGestiones;
     private javax.swing.JLabel jLabelSalir;
     private javax.swing.JPanel jPanelBotones;
