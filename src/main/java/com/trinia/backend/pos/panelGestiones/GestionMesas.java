@@ -1,8 +1,4 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
- */
-package com.trinia.backend.pos;
+package com.trinia.backend.pos.panelGestiones;
 @org.springframework.stereotype.Component
 /**
  *
@@ -34,7 +30,7 @@ public class GestionMesas extends javax.swing.JDialog {
         Formulario.setBackground(java.awt.Color.decode("#F8F4E9"));
         jComboBox1.setEditable(false); // Solo permite elegir entre Salón y Terraza
 
-        tablaUsuarios.setModel(new javax.swing.table.DefaultTableModel(
+        tabla.setModel(new javax.swing.table.DefaultTableModel(
                 new Object[][]{},
                 new String[]{"ID", "Zona / Salón", "Mesa"}
         ) {
@@ -43,19 +39,19 @@ public class GestionMesas extends javax.swing.JDialog {
                 return false;
             }
         });
-        tablaUsuarios.setRowHeight(34);
+        tabla.setRowHeight(34);
 
         btnLimipar.addActionListener(e -> limpiarFormulario());
         btnGuardar.addActionListener(e -> guardarMesa());
         btnEliminar.addActionListener(e -> eliminarMesa());
         btnCerrar.addActionListener(e -> dispose());
 
-        tablaUsuarios.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && tablaUsuarios.getSelectedRow() != -1) {
-                int fila = tablaUsuarios.getSelectedRow();
-                idMesaSeleccionada = (Integer) tablaUsuarios.getValueAt(fila, 0);
-                String zona = tablaUsuarios.getValueAt(fila, 1).toString();
-                String nombre = tablaUsuarios.getValueAt(fila, 2).toString();
+        tabla.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && tabla.getSelectedRow() != -1) {
+                int fila = tabla.getSelectedRow();
+                idMesaSeleccionada = (Integer) tabla.getValueAt(fila, 0);
+                String zona = tabla.getValueAt(fila, 1).toString();
+                String nombre = tabla.getValueAt(fila, 2).toString();
 
                 jTextFieldNombre.setText(nombre);
 
@@ -78,7 +74,7 @@ public class GestionMesas extends javax.swing.JDialog {
     }
 
     public void cargarMesasDesdeBD() {
-        javax.swing.table.DefaultTableModel modelo = (javax.swing.table.DefaultTableModel) tablaUsuarios.getModel();
+        javax.swing.table.DefaultTableModel modelo = (javax.swing.table.DefaultTableModel) tabla.getModel();
         modelo.setRowCount(0);
         if (mesaRepository == null) return;
 
@@ -101,7 +97,7 @@ public class GestionMesas extends javax.swing.JDialog {
         jComboBox1.setEnabled(true);
         btnGuardar.setEnabled(true);
         btnEliminar.setEnabled(true);
-        tablaUsuarios.clearSelection();
+        tabla.clearSelection();
         jTextFieldNombre.requestFocus();
     }
 
@@ -156,7 +152,7 @@ public class GestionMesas extends javax.swing.JDialog {
         lblTitulo = new javax.swing.JLabel();
         panelCentro = new javax.swing.JPanel();
         tablaMesas = new javax.swing.JScrollPane();
-        tablaUsuarios = new javax.swing.JTable();
+        tabla = new javax.swing.JTable();
         Formulario = new javax.swing.JPanel();
         jLabel1 = new javax.swing.JLabel();
         jLabel2 = new javax.swing.JLabel();
@@ -177,7 +173,7 @@ public class GestionMesas extends javax.swing.JDialog {
         panelCentro.setBorder(javax.swing.BorderFactory.createEmptyBorder(15, 15, 5, 15));
         panelCentro.setLayout(new java.awt.GridLayout(1, 2));
 
-        tablaUsuarios.setModel(new javax.swing.table.DefaultTableModel(
+        tabla.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
                 {null, null, null, null},
                 {null, null, null, null},
@@ -188,7 +184,7 @@ public class GestionMesas extends javax.swing.JDialog {
                 "Title 1", "Title 2", "Title 3", "Title 4"
             }
         ));
-        tablaMesas.setViewportView(tablaUsuarios);
+        tablaMesas.setViewportView(tabla);
 
         panelCentro.add(tablaMesas);
 
@@ -252,48 +248,6 @@ public class GestionMesas extends javax.swing.JDialog {
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
-    /**
-     * @param args the command line arguments
-     */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(GestionMesas.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(GestionMesas.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(GestionMesas.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(GestionMesas.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-
-        /* Create and display the dialog */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                GestionMesas dialog = new GestionMesas(new javax.swing.JFrame(), true);
-                dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-                    @Override
-                    public void windowClosing(java.awt.event.WindowEvent e) {
-                        System.exit(0);
-                    }
-                });
-                dialog.setVisible(true);
-            }
-        });
-    }
-
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JPanel Formulario;
     private javax.swing.JButton btnCerrar;
@@ -307,7 +261,7 @@ public class GestionMesas extends javax.swing.JDialog {
     private javax.swing.JLabel lblTitulo;
     private javax.swing.JPanel panelCentro;
     private javax.swing.JPanel panelSur;
+    private javax.swing.JTable tabla;
     private javax.swing.JScrollPane tablaMesas;
-    private javax.swing.JTable tablaUsuarios;
     // End of variables declaration//GEN-END:variables
 }

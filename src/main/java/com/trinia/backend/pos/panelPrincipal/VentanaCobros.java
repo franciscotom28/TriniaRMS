@@ -1,8 +1,4 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
- */
-package com.trinia.backend.pos;
+package com.trinia.backend.pos.panelPrincipal;
 
 /**
  *
@@ -13,16 +9,7 @@ package com.trinia.backend.pos;
 public class VentanaCobros extends javax.swing.JDialog {
 
     @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.repository.CobroRepository cobroRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.repository.ComandaRepository comandaRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.config.SesionService sesionService;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.config.EmpresaConfigService empresaConfigService;
+    private com.trinia.backend.service.TicketService ticketService;
 
     private com.trinia.backend.model.Comanda comandaActual;
     private java.util.List<com.trinia.backend.model.ListaComanda> lineasActuales;
@@ -146,7 +133,7 @@ public class VentanaCobros extends javax.swing.JDialog {
             pendiente = java.math.BigDecimal.ZERO;
         }
 
-        lblPendiente.setText("Total cuenta: " + String.format("%.2f €", totalCuenta));
+        lblTotalCuenta.setText("Total cuenta: " + String.format("%.2f €", totalCuenta));
         lblPendiente.setText("Pendiente: " + String.format("%.2f €", pendiente));
         lblCambio.setText("Cambio: " + String.format("%.2f €", cambioDevolver));
 
@@ -161,84 +148,17 @@ public class VentanaCobros extends javax.swing.JDialog {
             return;
         }
 
-        java.time.LocalDateTime ahora = java.time.LocalDateTime.now();
+        String textoTicket = ticketService.procesarCobroDetallado(
+                comandaActual, lineasActuales, totalCuenta, pagosTemporales, cambioDevolver
+        );
 
-        // 1. Guardar cada pago (Efectivo / Tarjeta / Bizum) en la tabla Cobros de MySQL
-        for (Object[] pago : pagosTemporales) {
-            com.trinia.backend.model.Cobro cobro = new com.trinia.backend.model.Cobro();
-            cobro.setComanda(comandaActual);
-            cobro.setMetodo((String) pago[0]);
-            cobro.setImporte((java.math.BigDecimal) pago[1]);
-            cobroRepository.save(cobro);
-        }
-
-        // 2. Cerrar la comanda en MySQL y registrar su fechaCobro
-        comandaActual.setEstado("COBRADA");
-        comandaActual.setFechaCobro(ahora);
-        if (sesionService != null && sesionService.getUsuarioActual() != null) {
-            comandaActual.setUsuario(sesionService.getUsuarioActual());
-        }
-        comandaRepository.save(comandaActual);
-
-        // 3. Mostrar factura simplificada con los datos fiscales de empresa.properties
-        mostrarTicketFinal(ahora);
-
-        cobroConfirmado = true;
-        dispose();
-    }
-
-    private void mostrarTicketFinal(java.time.LocalDateTime fechaHora) {
-        java.util.Properties emp = (empresaConfigService != null) ? empresaConfigService.cargarDatos() : new java.util.Properties();
-        String nombreCom = emp.getProperty("empresa.nombreComercial", "TRINIA POS");
-        String razon = emp.getProperty("empresa.razonSocial", "");
-        String cif = emp.getProperty("empresa.cif", "");
-        String dir = emp.getProperty("empresa.direccion", "");
-        String cpPob = (emp.getProperty("empresa.cp", "") + " " + emp.getProperty("empresa.poblacion", "")).trim();
-        String tel = emp.getProperty("empresa.telefono", "");
-        String pie = emp.getProperty("empresa.pieTicket", "¡Gracias por su visita!");
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("========================================\n");
-        sb.append("  ").append(nombreCom.toUpperCase()).append("\n");
-        if (!razon.isEmpty()) sb.append("  ").append(razon).append("\n");
-        if (!cif.isEmpty()) sb.append("  NIF/CIF: ").append(cif).append("\n");
-        if (!dir.isEmpty()) sb.append("  ").append(dir).append("\n");
-        if (!cpPob.isEmpty()) sb.append("  ").append(cpPob).append("\n");
-        if (!tel.isEmpty()) sb.append("  Tel: ").append(tel).append("\n");
-        sb.append("----------------------------------------\n");
-        sb.append("Ticket Nº: ").append(comandaActual.getIdCom()).append("\n");
-        sb.append("Fecha: ").append(fechaHora.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))).append("\n");
-        if (comandaActual.getMesa() != null) {
-            sb.append("Mesa: ").append(comandaActual.getMesa().getZona()).append(" - ").append(comandaActual.getMesa().getNombre()).append("\n");
-        }
-        if (comandaActual.getUsuario() != null) {
-            sb.append("Ha sido atendido por: ").append(comandaActual.getUsuario().getNombre()).append("\n");
-        }
-        sb.append("----------------------------------------\n");
-        for (com.trinia.backend.model.ListaComanda l : lineasActuales) {
-            java.math.BigDecimal sub = l.getPrecioUnitario().multiply(l.getCantidad());
-            sb.append(String.format("%-4s %-22s %8.2f €\n",
-                    l.getCantidad().stripTrailingZeros().toPlainString() + "x",
-                    l.getProducto().getNombreProd(),
-                    sub));
-        }
-        sb.append("----------------------------------------\n");
-        sb.append(String.format("TOTAL IVA INCLUIDO:         %8.2f €\n", totalCuenta));
-
-        for (Object[] pago : pagosTemporales) {
-            sb.append(String.format("  Pago %-15s      %8.2f €\n", pago[0] + ":", (java.math.BigDecimal) pago[1]));
-        }
-        if (cambioDevolver.compareTo(java.math.BigDecimal.ZERO) > 0) {
-            sb.append(String.format("  Cambio devuelto:          %8.2f €\n", cambioDevolver));
-        }
-        sb.append("----------------------------------------\n");
-        sb.append("  ").append(pie).append("\n");
-        sb.append("========================================\n");
-
-        javax.swing.JTextArea area = new javax.swing.JTextArea(sb.toString());
+        javax.swing.JTextArea area = new javax.swing.JTextArea(textoTicket);
         area.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 13));
         area.setEditable(false);
         javax.swing.JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(area), "Factura Simplificada", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+
+        cobroConfirmado = true;
+        dispose();
     }
 
     @SuppressWarnings("unchecked")
@@ -351,48 +271,6 @@ public class VentanaCobros extends javax.swing.JDialog {
     private void btnFinalizarCobroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnFinalizarCobroActionPerformed
         finalizarYCerrarTicket();
     }//GEN-LAST:event_btnFinalizarCobroActionPerformed
-
-    /**
-     * @param args the command line arguments
-     */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(VentanaCobros.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(VentanaCobros.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(VentanaCobros.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(VentanaCobros.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-
-        /* Create and display the dialog */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                VentanaCobros dialog = new VentanaCobros(new javax.swing.JFrame(), true);
-                dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-                    @Override
-                    public void windowClosing(java.awt.event.WindowEvent e) {
-                        System.exit(0);
-                    }
-                });
-                dialog.setVisible(true);
-            }
-        });
-    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnBizum;

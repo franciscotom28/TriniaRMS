@@ -1,6 +1,6 @@
 package com.trinia.backend;
 
-import com.trinia.backend.pos.TriniaPOS;
+import com.trinia.backend.pos.panelPrincipal.TriniaPOS;
 import java.awt.EventQueue;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;

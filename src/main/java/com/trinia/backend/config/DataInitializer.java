@@ -28,10 +28,11 @@ public class DataInitializer implements CommandLineRunner {
             Usuario admin = new Usuario();
             admin.setDni("00000000A");
             admin.setNombre("Admin");
-            admin.setRol("ADMIN");
+            admin.setRol("ADMINISTRADOR");
             usuarioRepository.save(admin);
-            System.out.println("✅ Usuario inicial 'admin' creado correctamente.");
+            System.out.println("✅ Usuario inicial 'Admin' creado correctamente (PIN: 1234).");
         }
+
 
         // 2. Si no existe ninguna mesa, creamos "Barra" para empezar a trabajar
         if (mesaRepository.count() == 0) {

@@ -10,5 +10,6 @@ public interface ComandaRepository extends JpaRepository<Comanda, Integer> {
     Optional<Comanda> findByMesaIdMesaAndEstado(Integer idMesa, String estado);
     List<Comanda> findByEstadoAndFechaCobroBetweenOrderByFechaCobroDesc(String estado, LocalDateTime inicio, LocalDateTime fin);
     List<Comanda> findByEstadoOrderByFechaCobroDesc(String estado);
+    List<Comanda> findByEstado(String estado);
 }
 

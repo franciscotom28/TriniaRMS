@@ -1,13 +1,10 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
- */
-package com.trinia.backend.pos;
+package com.trinia.backend.pos.panelGestiones;
 
 /**
  *
  * @author Francisco José Tomé Cañada
  */
+
 @org.springframework.context.annotation.Lazy
 @org.springframework.stereotype.Component
 public class ConsultaCierresCaja extends javax.swing.JDialog {
@@ -16,10 +13,7 @@ public class ConsultaCierresCaja extends javax.swing.JDialog {
     private com.trinia.backend.repository.CierreCajaRepository cierreCajaRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.repository.CobroRepository cobroRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.config.EmpresaConfigService empresaConfigService;
+    private com.trinia.backend.service.CajaService cajaService;
 
     private java.util.List<com.trinia.backend.model.CierreCaja> listaCierres = new java.util.ArrayList<>();
     private String ultimoInformeZTexto = "";
@@ -105,70 +99,38 @@ public class ConsultaCierresCaja extends javax.swing.JDialog {
     }
 
     private void mostrarDetalleCierre(int indice) {
-        if (indice < 0 || indice >= listaCierres.size() || cobroRepository == null) return;
+        if (indice < 0 || indice >= listaCierres.size() || cajaService == null) return;
 
         com.trinia.backend.model.CierreCaja cierreSeleccionado = listaCierres.get(indice);
 
-        // El inicio de este cierre es la fecha del cierre anterior (o el año 2000 si es el primero)
         java.time.LocalDateTime inicio = (indice > 0)
                 ? listaCierres.get(indice - 1).getFechaCierre()
                 : java.time.LocalDateTime.of(2000, 1, 1, 0, 0);
         java.time.LocalDateTime fin = cierreSeleccionado.getFechaCierre();
 
-        java.math.BigDecimal efectivo = java.math.BigDecimal.ZERO;
-        java.math.BigDecimal tarjeta = java.math.BigDecimal.ZERO;
-        java.math.BigDecimal bizum = java.math.BigDecimal.ZERO;
+        com.trinia.backend.service.CajaService.ResumenTurno resumen =
+                cajaService.calcularResumenEntreFechas(inicio, fin, indice > 0);
 
-        for (com.trinia.backend.model.Cobro c : cobroRepository.findCobrosEntreFechas(inicio, fin)) {
-            if ("Efectivo".equalsIgnoreCase(c.getMetodo())) {
-                efectivo = efectivo.add(c.getImporte());
-            } else if ("Tarjeta".equalsIgnoreCase(c.getMetodo())) {
-                tarjeta = tarjeta.add(c.getImporte());
-            } else if ("Bizum".equalsIgnoreCase(c.getMetodo())) {
-                bizum = bizum.add(c.getImporte());
-            }
-        }
-
-        java.math.BigDecimal total = efectivo.add(tarjeta).add(bizum);
         java.math.BigDecimal contado = cierreSeleccionado.getEfectivoContado();
-        java.math.BigDecimal descuadre = contado.subtract(efectivo);
+        java.math.BigDecimal descuadre = contado.subtract(resumen.efectivo());
 
         java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
         String textoDesde = (indice > 0) ? inicio.format(fmt) : "Inicio";
 
         lblPeriodoDetalle.setText("<html><b>Periodo:</b> " + textoDesde + " -> " + fin.format(fmt) + "</html>");
-        lblEfectivoDetalle.setText("Efectivo (Sistema):   " + String.format("%.2f €", efectivo));
-        lblTarjetaDetalle.setText("Tarjeta:   " + String.format("%.2f €", tarjeta));
-        lblBizumDetalle.setText("Bizum:   " + String.format("%.2f €", bizum));
-        lblTotalDetalle.setText("TOTAL RECAUDADO:   " + String.format("%.2f €", total));
+        lblEfectivoDetalle.setText("Efectivo (Sistema):   " + String.format("%.2f €", resumen.efectivo()));
+        lblTarjetaDetalle.setText("Tarjeta:   " + String.format("%.2f €", resumen.tarjeta()));
+        lblBizumDetalle.setText("Bizum:   " + String.format("%.2f €", resumen.bizum()));
+        lblTotalDetalle.setText("TOTAL RECAUDADO:   " + String.format("%.2f €", resumen.totalRecaudado()));
         lblContadoDetalle.setText("Efectivo contado:   " + String.format("%.2f €", contado));
         lblDescuadreDetalle.setText("Descuadre:   " + String.format("%+.2f €", descuadre));
         lblDescuadreDetalle.setForeground(descuadre.compareTo(java.math.BigDecimal.ZERO) < 0
                 ? new java.awt.Color(198, 40, 40)
                 : new java.awt.Color(46, 125, 50));
 
-        // Preparar texto por si pulsa Reimprimir Informe Z
-        java.util.Properties emp = (empresaConfigService != null) ? empresaConfigService.cargarDatos() : new java.util.Properties();
-        StringBuilder sb = new StringBuilder();
-        sb.append("========================================\n");
-        sb.append("  ").append(emp.getProperty("empresa.nombreComercial", "TRINIA POS").toUpperCase()).append("\n");
-        sb.append("        COPIA INFORME CIERRE Z #").append(cierreSeleccionado.getIdCierre()).append("\n");
-        sb.append("========================================\n");
-        sb.append("Fecha cierre: ").append(fin.format(fmt)).append("\n");
-        if (cierreSeleccionado.getUsuario() != null) {
-            sb.append("Responsable:  ").append(cierreSeleccionado.getUsuario().getNombre()).append("\n");
-        }
-        sb.append("----------------------------------------\n");
-        sb.append(String.format("Efectivo (Sistema):         %8.2f €\n", efectivo));
-        sb.append(String.format("Tarjeta:                    %8.2f €\n", tarjeta));
-        sb.append(String.format("Bizum:                      %8.2f €\n", bizum));
-        sb.append("----------------------------------------\n");
-        sb.append(String.format("TOTAL RECAUDADO:            %8.2f €\n", total));
-        sb.append(String.format("Efectivo en cajón:          %8.2f €\n", contado));
-        sb.append(String.format("Descuadre:                  %+8.2f €\n", descuadre));
-        sb.append("========================================\n");
-        ultimoInformeZTexto = sb.toString();
+        ultimoInformeZTexto = cajaService.generarCopiaInformeZ(cierreSeleccionado, resumen);
     }
+
 
     private void reimprimirInformeZ() {
         if (ultimoInformeZTexto.isEmpty()) {
@@ -253,48 +215,6 @@ public class ConsultaCierresCaja extends javax.swing.JDialog {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
-
-    /**
-     * @param args the command line arguments
-     */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(ConsultaCierresCaja.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(ConsultaCierresCaja.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(ConsultaCierresCaja.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(ConsultaCierresCaja.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-
-        /* Create and display the dialog */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                ConsultaCierresCaja dialog = new ConsultaCierresCaja(new javax.swing.JFrame(), true);
-                dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-                    @Override
-                    public void windowClosing(java.awt.event.WindowEvent e) {
-                        System.exit(0);
-                    }
-                });
-                dialog.setVisible(true);
-            }
-        });
-    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnCerrar;

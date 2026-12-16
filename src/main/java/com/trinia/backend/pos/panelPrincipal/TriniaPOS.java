@@ -1,4 +1,4 @@
-package com.trinia.backend.pos;
+package com.trinia.backend.pos.panelPrincipal;
 /**
  * 
  * @author Francisco José Tomé Cañada
@@ -40,9 +40,7 @@ import org.springframework.stereotype.Component;
     private com.trinia.backend.model.Comanda comandaActual = null;
     private java.util.List<com.trinia.backend.model.ListaComanda> lineasActuales = new java.util.ArrayList<>();
     @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.repository.CobroRepository cobroRepository;
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.config.EmpresaConfigService empresaConfigService;
+    private com.trinia.backend.service.TicketService ticketService;
     @org.springframework.beans.factory.annotation.Autowired
     @org.springframework.context.annotation.Lazy
     private VentanaCierreCaja ventanaCierreCaja;
@@ -517,7 +515,7 @@ import org.springframework.stereotype.Component;
             }
         }
         // Control de flechas: solo se activan si superan las 8 categorías y hay página anterior/siguiente
-        boolean necesitaFlechas = listaCategorias.size() > 8;
+        boolean necesitaFlechas = listaCategorias.size() > 14;
         btnCategoria15.setEnabled(necesitaFlechas && paginaCategorias > 0);
         btnCategoria16.setEnabled(necesitaFlechas && (inicio + 14) < listaCategorias.size());
     }
@@ -580,7 +578,7 @@ import org.springframework.stereotype.Component;
             }
         }
         // Control de flechas de productos: solo si superan los 25 productos y hay página anterior/siguiente
-        boolean necesitaFlechas = listaProductosCategoria.size() > 25;
+        boolean necesitaFlechas = listaProductosCategoria.size() > 34;
         btnProducto35.setEnabled(necesitaFlechas && paginaProductos > 0);
         btnProducto36.setEnabled(necesitaFlechas && (inicio + 34) < listaProductosCategoria.size());
     }
@@ -885,77 +883,22 @@ import org.springframework.stereotype.Component;
         javax.swing.JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(area), "Pedido marchado a cocina", javax.swing.JOptionPane.INFORMATION_MESSAGE);
     }
     
-    private void cerrarTicketRapidoEfectivo() {
+        private void cerrarTicketRapidoEfectivo() {
         if (comandaActual == null || lineasActuales.isEmpty()) {
             javax.swing.JOptionPane.showMessageDialog(this, "No hay ningún ticket activo para cerrar.");
             return;
         }
 
-        java.math.BigDecimal total = java.math.BigDecimal.ZERO;
-        for (com.trinia.backend.model.ListaComanda l : lineasActuales) {
-            total = total.add(l.getPrecioUnitario().multiply(l.getCantidad()));
-        }
+        String textoTicket = ticketService.cobrarTicketRapidoEfectivo(comandaActual, lineasActuales);
 
-        java.time.LocalDateTime ahora = java.time.LocalDateTime.now();
-
-        // 1. Guardar cobro directo en Efectivo exacto
-        com.trinia.backend.model.Cobro cobro = new com.trinia.backend.model.Cobro();
-        cobro.setComanda(comandaActual);
-        cobro.setMetodo("Efectivo");
-        cobro.setImporte(total);
-        cobroRepository.save(cobro);
-
-        // 2. Cerrar la comanda en MySQL
-        comandaActual.setEstado("COBRADA");
-        comandaActual.setFechaCobro(ahora);
-        if (sesionService != null && sesionService.getUsuarioActual() != null) {
-            comandaActual.setUsuario(sesionService.getUsuarioActual());
-        }
-        comandaRepository.save(comandaActual);
-
-        // 3. Emitir factura simplificada con los datos de empresa.properties
-        java.util.Properties emp = (empresaConfigService != null) ? empresaConfigService.cargarDatos() : new java.util.Properties();
-        StringBuilder sb = new StringBuilder();
-        sb.append("========================================\n");
-        sb.append("  ").append(emp.getProperty("empresa.nombreComercial", "TRINIA POS").toUpperCase()).append("\n");
-        if (!emp.getProperty("empresa.razonSocial", "").isEmpty()) sb.append("  ").append(emp.getProperty("empresa.razonSocial")).append("\n");
-        if (!emp.getProperty("empresa.cif", "").isEmpty()) sb.append("  NIF/CIF: ").append(emp.getProperty("empresa.cif")).append("\n");
-        if (!emp.getProperty("empresa.direccion", "").isEmpty()) sb.append("  ").append(emp.getProperty("empresa.direccion")).append("\n");
-        String cpPob = (emp.getProperty("empresa.cp", "") + " " + emp.getProperty("empresa.poblacion", "")).trim();
-        if (!cpPob.isEmpty()) sb.append("  ").append(cpPob).append("\n");
-        if (!emp.getProperty("empresa.telefono", "").isEmpty()) sb.append("  Tel: ").append(emp.getProperty("empresa.telefono")).append("\n");
-        sb.append("----------------------------------------\n");
-        sb.append("Ticket Nº: ").append(comandaActual.getIdCom()).append("\n");
-        sb.append("Fecha: ").append(ahora.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))).append("\n");
-        if (comandaActual.getMesa() != null) {
-            sb.append("Mesa: ").append(comandaActual.getMesa().getZona()).append(" - ").append(comandaActual.getMesa().getNombre()).append("\n");
-        }
-        if (comandaActual.getUsuario() != null) {
-            sb.append("Ha sido atendido por: ").append(comandaActual.getUsuario().getNombre()).append("\n");
-        }
-        sb.append("----------------------------------------\n");
-        for (com.trinia.backend.model.ListaComanda l : lineasActuales) {
-            java.math.BigDecimal sub = l.getPrecioUnitario().multiply(l.getCantidad());
-            sb.append(String.format("%-4s %-22s %8.2f €\n",
-                    l.getCantidad().stripTrailingZeros().toPlainString() + "x",
-                    l.getProducto().getNombreProd(),
-                    sub));
-        }
-        sb.append("----------------------------------------\n");
-        sb.append(String.format("TOTAL IVA INCLUIDO:         %8.2f €\n", total));
-        sb.append(String.format("  Pago Efectivo:            %8.2f €\n", total));
-        sb.append("----------------------------------------\n");
-        sb.append("  ").append(emp.getProperty("empresa.pieTicket", "¡Gracias por su visita!")).append("\n");
-        sb.append("========================================\n");
-
-        javax.swing.JTextArea area = new javax.swing.JTextArea(sb.toString());
+        javax.swing.JTextArea area = new javax.swing.JTextArea(textoTicket);
         area.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 13));
         area.setEditable(false);
         javax.swing.JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(area), "Factura Simplificada", javax.swing.JOptionPane.INFORMATION_MESSAGE);
 
-        // 4. Limpiar tabla y total en TriniaPOS
         cargarComandaDeMesaActual();
     }
+
 
     private void abrirCajonPortamonedas() {
         String empleado = (sesionService != null && sesionService.getUsuarioActual() != null)
@@ -979,55 +922,14 @@ import org.springframework.stereotype.Component;
             return;
         }
 
-        java.util.Properties emp = (empresaConfigService != null) ? empresaConfigService.cargarDatos() : new java.util.Properties();
-        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        String textoPrecuenta = ticketService.generarTextoPrecuenta(comandaActual, mesaActual, lineasActuales);
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("========================================\n");
-        sb.append("  ").append(emp.getProperty("empresa.nombreComercial", "TRINIA POS").toUpperCase()).append("\n");
-        if (!emp.getProperty("empresa.razonSocial", "").isEmpty()) sb.append("  ").append(emp.getProperty("empresa.razonSocial")).append("\n");
-        if (!emp.getProperty("empresa.cif", "").isEmpty()) sb.append("  NIF/CIF: ").append(emp.getProperty("empresa.cif")).append("\n");
-        if (!emp.getProperty("empresa.direccion", "").isEmpty()) sb.append("  ").append(emp.getProperty("empresa.direccion")).append("\n");
-        String cpPob = (emp.getProperty("empresa.cp", "") + " " + emp.getProperty("empresa.poblacion", "")).trim();
-        if (!cpPob.isEmpty()) sb.append("  ").append(cpPob).append("\n");
-        if (!emp.getProperty("empresa.telefono", "").isEmpty()) sb.append("  Tel: ").append(emp.getProperty("empresa.telefono")).append("\n");
-        sb.append("----------------------------------------\n");
-        sb.append("        PRE-CUENTA / PROFORMA\n");
-        sb.append("----------------------------------------\n");
-        sb.append("Comanda Nº: ").append(comandaActual.getIdCom()).append("\n");
-        sb.append("Fecha: ").append(java.time.LocalDateTime.now().format(fmt)).append("\n");
-        if (mesaActual != null) {
-            sb.append("Mesa: ").append(mesaActual.getZona()).append(" - ").append(mesaActual.getNombre()).append("\n");
-        }
-        if (sesionService != null && sesionService.getUsuarioActual() != null) {
-            sb.append("Ha sido atendido por: ").append(sesionService.getUsuarioActual().getNombre()).append("\n");
-        }
-        sb.append("----------------------------------------\n");
-
-        java.math.BigDecimal total = java.math.BigDecimal.ZERO;
-        for (com.trinia.backend.model.ListaComanda l : lineasActuales) {
-            java.math.BigDecimal sub = l.getPrecioUnitario().multiply(l.getCantidad());
-            total = total.add(sub);
-            sb.append(String.format("%-4s %-22s %8.2f €\n",
-                    l.getCantidad().stripTrailingZeros().toPlainString() + "x",
-                    l.getProducto().getNombreProd(),
-                    sub));
-        }
-
-        sb.append("----------------------------------------\n");
-        sb.append(String.format("TOTAL A PAGAR (IVA INC.):   %8.2f €\n", total));
-        sb.append("----------------------------------------\n");
-        sb.append("  Documento no válido como factura\n");
-        sb.append("  ").append(emp.getProperty("empresa.pieTicket", "¡Gracias por su visita!")).append("\n");
-        sb.append("========================================\n");
-
-        javax.swing.JTextArea area = new javax.swing.JTextArea(sb.toString());
+        javax.swing.JTextArea area = new javax.swing.JTextArea(textoPrecuenta);
         area.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 13));
         area.setEditable(false);
         javax.swing.JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(area), "Pre-cuenta / Proforma", javax.swing.JOptionPane.INFORMATION_MESSAGE);
     }
 
-    
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
@@ -1206,7 +1108,6 @@ import org.springframework.stereotype.Component;
         jLabelSalir = new javax.swing.JLabel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-        setPreferredSize(new java.awt.Dimension(1366, 768));
 
         panelPrincipal.setPreferredSize(new java.awt.Dimension(1024, 768));
         panelPrincipal.setLayout(new java.awt.BorderLayout(6, 6));
@@ -1214,19 +1115,9 @@ import org.springframework.stereotype.Component;
         panelOeste.setLayout(new java.awt.GridLayout(16, 2, 4, 4));
 
         btnCategoria1.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria1.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria1ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria1);
 
         btnCategoria2.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria2.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria2ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria2);
 
         labelCategoria1.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
@@ -1238,19 +1129,9 @@ import org.springframework.stereotype.Component;
         panelOeste.add(labelCategoria2);
 
         btnCategoria3.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria3.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria3ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria3);
 
         btnCategoria4.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria4.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria4ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria4);
 
         labelCategoria3.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
@@ -1262,19 +1143,9 @@ import org.springframework.stereotype.Component;
         panelOeste.add(labelCategoria4);
 
         btnCategoria5.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria5.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria5ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria5);
 
         btnCategoria6.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria6.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria6ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria6);
 
         labelCategoria5.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
@@ -1286,19 +1157,9 @@ import org.springframework.stereotype.Component;
         panelOeste.add(labelCategoria6);
 
         btnCategoria7.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria7.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria7ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria7);
 
         btnCategoria8.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria8.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria8ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria8);
 
         labelCategoria7.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
@@ -1310,19 +1171,9 @@ import org.springframework.stereotype.Component;
         panelOeste.add(labelCategoria8);
 
         btnCategoria9.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria9.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria9ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria9);
 
         btnCategoria10.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria10.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria10ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria10);
 
         labelCategoria9.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
@@ -1334,19 +1185,9 @@ import org.springframework.stereotype.Component;
         panelOeste.add(labelCategoria10);
 
         btnCategoria11.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria11.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria11ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria11);
 
         btnCategoria12.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria12.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria12ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria12);
 
         labelCategoria11.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
@@ -1358,19 +1199,9 @@ import org.springframework.stereotype.Component;
         panelOeste.add(labelCategoria12);
 
         btnCategoria13.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria13.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria13ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria13);
 
         btnCategoria14.setForeground(new java.awt.Color(248, 244, 233));
-        btnCategoria14.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnCategoria14ActionPerformed(evt);
-            }
-        });
         panelOeste.add(btnCategoria14);
 
         labelCategoria13.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
@@ -1654,11 +1485,6 @@ import org.springframework.stereotype.Component;
         panelGridProductos.add(btnProducto4);
 
         btnProducto5.setForeground(new java.awt.Color(248, 244, 233));
-        btnProducto5.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnProducto5ActionPerformed(evt);
-            }
-        });
         panelGridProductos.add(btnProducto5);
 
         btnProducto6.setForeground(new java.awt.Color(248, 244, 233));
@@ -1743,11 +1569,6 @@ import org.springframework.stereotype.Component;
         panelGridProductos.add(btnProducto16);
 
         btnProducto17.setForeground(new java.awt.Color(248, 244, 233));
-        btnProducto17.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnProducto17ActionPerformed(evt);
-            }
-        });
         panelGridProductos.add(btnProducto17);
 
         btnProducto18.setForeground(new java.awt.Color(248, 244, 233));
@@ -1832,11 +1653,6 @@ import org.springframework.stereotype.Component;
         panelGridProductos.add(btnProducto28);
 
         btnProducto29.setForeground(new java.awt.Color(248, 244, 233));
-        btnProducto29.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                btnProducto29ActionPerformed(evt);
-            }
-        });
         panelGridProductos.add(btnProducto29);
 
         btnProducto30.setForeground(new java.awt.Color(248, 244, 233));
@@ -2094,6 +1910,7 @@ import org.springframework.stereotype.Component;
 
         btnMasOpciones.setForeground(new java.awt.Color(248, 244, 233));
         btnMasOpciones.setText("→");
+        btnMasOpciones.setEnabled(false);
         panelEste.add(btnMasOpciones);
 
         jLabelCierreCaja.setFont(new java.awt.Font("Segoe UI", 0, 8)); // NOI18N
@@ -2156,66 +1973,6 @@ import org.springframework.stereotype.Component;
         }
     }//GEN-LAST:event_btnMesasActionPerformed
 
-    private void btnProducto5ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnProducto5ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnProducto5ActionPerformed
-
-    private void btnCategoria1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria1ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria1ActionPerformed
-
-    private void btnCategoria2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria2ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria2ActionPerformed
-
-    private void btnCategoria3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria3ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria3ActionPerformed
-
-    private void btnCategoria4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria4ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria4ActionPerformed
-
-    private void btnCategoria5ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria5ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria5ActionPerformed
-
-    private void btnCategoria6ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria6ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria6ActionPerformed
-
-    private void btnCategoria7ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria7ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria7ActionPerformed
-
-    private void btnCategoria8ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria8ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria8ActionPerformed
-
-    private void btnCategoria9ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria9ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria9ActionPerformed
-
-    private void btnCategoria10ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria10ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria10ActionPerformed
-
-    private void btnCategoria11ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria11ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria11ActionPerformed
-
-    private void btnCategoria12ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria12ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria12ActionPerformed
-
-    private void btnCategoria13ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria13ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria13ActionPerformed
-
-    private void btnCategoria14ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria14ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnCategoria14ActionPerformed
-
     private void btnCategoria15ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCategoria15ActionPerformed
         if (paginaCategorias > 0) {
             paginaCategorias--;
@@ -2229,14 +1986,6 @@ import org.springframework.stereotype.Component;
             pintarPaginaCategorias();
         }
     }//GEN-LAST:event_btnCategoria16ActionPerformed
-
-    private void btnProducto17ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnProducto17ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnProducto17ActionPerformed
-
-    private void btnProducto29ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnProducto29ActionPerformed
-        // TODO add your handling code here:
-    }//GEN-LAST:event_btnProducto29ActionPerformed
 
     private void btnSalirActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnSalirActionPerformed
         System.exit(0);
@@ -2386,37 +2135,6 @@ import org.springframework.stereotype.Component;
         abrirCajonPortamonedas();
     }//GEN-LAST:event_btnAbrirCajonActionPerformed
 
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(TriniaPOS.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(TriniaPOS.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(TriniaPOS.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(TriniaPOS.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-
-        /* Create and display the form */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                new TriniaPOS().setVisible(true);
-            }
-        });
-    }
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton btnAbajo;
     private javax.swing.JButton btnAbrirCajon;

@@ -1,8 +1,4 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
- */
-package com.trinia.backend.pos;
+package com.trinia.backend.pos.panelGestiones;
 
 /**
  *
@@ -39,7 +35,7 @@ public class GestionCategorias extends javax.swing.JDialog {
         jLabel1.setText("Nombre de categoría:");
         jLabel2.setText("Ruta de imagen (opcional):");
 
-        tablaUsuarios.setModel(new javax.swing.table.DefaultTableModel(
+        tablaCategorias.setModel(new javax.swing.table.DefaultTableModel(
                 new Object[][]{},
                 new String[]{"ID", "Categoría", "Imagen"}
         ) {
@@ -48,26 +44,26 @@ public class GestionCategorias extends javax.swing.JDialog {
                 return false;
             }
         });
-        tablaUsuarios.setRowHeight(34);
+        tablaCategorias.setRowHeight(34);
 
-        btnLimipar.addActionListener(e -> limpiarFormulario());
+        btnLimpiar.addActionListener(e -> limpiarFormulario());
         btnGuardar.addActionListener(e -> guardarCategoria());
         btnEliminar.addActionListener(e -> eliminarCategoria());
         btnCerrar.addActionListener(e -> dispose());
 
-        tablaUsuarios.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && tablaUsuarios.getSelectedRow() != -1) {
-                int fila = tablaUsuarios.getSelectedRow();
-                idCategoriaSeleccionada = (Integer) tablaUsuarios.getValueAt(fila, 0);
-                jTextFieldDNI.setText(tablaUsuarios.getValueAt(fila, 1).toString());
-                Object img = tablaUsuarios.getValueAt(fila, 2);
-                jTextFieldNombre.setText(img != null ? img.toString() : "");
+        tablaCategorias.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && tablaCategorias.getSelectedRow() != -1) {
+                int fila = tablaCategorias.getSelectedRow();
+                idCategoriaSeleccionada = (Integer) tablaCategorias.getValueAt(fila, 0);
+                jTextFieldCategoria.setText(tablaCategorias.getValueAt(fila, 1).toString());
+                Object img = tablaCategorias.getValueAt(fila, 2);
+                jTextFieldImagen.setText(img != null ? img.toString() : "");
             }
         });
     }
 
     public void cargarCategoriasDesdeBD() {
-        javax.swing.table.DefaultTableModel modelo = (javax.swing.table.DefaultTableModel) tablaUsuarios.getModel();
+        javax.swing.table.DefaultTableModel modelo = (javax.swing.table.DefaultTableModel) tablaCategorias.getModel();
         modelo.setRowCount(0);
         if (categoriaRepository == null) return;
 
@@ -79,15 +75,15 @@ public class GestionCategorias extends javax.swing.JDialog {
 
     private void limpiarFormulario() {
         idCategoriaSeleccionada = null;
-        jTextFieldDNI.setText("");
-        jTextFieldNombre.setText("");
-        tablaUsuarios.clearSelection();
-        jTextFieldDNI.requestFocus();
+        jTextFieldCategoria.setText("");
+        jTextFieldImagen.setText("");
+        tablaCategorias.clearSelection();
+        jTextFieldCategoria.requestFocus();
     }
 
     private void guardarCategoria() {
-        String nombreCat = jTextFieldDNI.getText().trim();
-        String rutaImg = jTextFieldNombre.getText().trim();
+        String nombreCat = jTextFieldCategoria.getText().trim();
+        String rutaImg = jTextFieldImagen.getText().trim();
 
         if (nombreCat.isEmpty()) {
             javax.swing.JOptionPane.showMessageDialog(this, "El nombre de la categoría es obligatorio.", "Aviso", javax.swing.JOptionPane.WARNING_MESSAGE);
@@ -98,8 +94,15 @@ public class GestionCategorias extends javax.swing.JDialog {
                 ? categoriaRepository.findById(idCategoriaSeleccionada).orElse(new com.trinia.backend.model.Categoria())
                 : new com.trinia.backend.model.Categoria();
 
+        String rutaAnterior = c.getRutaImg();
+        String nuevaRuta = rutaImg.isEmpty() ? null : rutaImg;
+
+        if (rutaAnterior != null && !rutaAnterior.equals(nuevaRuta)) {
+            borrarImagenSiExiste(rutaAnterior);
+        }
+
         c.setNombreCat(nombreCat);
-        c.setRutaImg(rutaImg.isEmpty() ? null : rutaImg);
+        c.setRutaImg(nuevaRuta);
         categoriaRepository.save(c);
 
         cargarCategoriasDesdeBD();
@@ -111,23 +114,32 @@ public class GestionCategorias extends javax.swing.JDialog {
             javax.swing.JOptionPane.showMessageDialog(this, "Selecciona primero una categoría de la tabla.");
             return;
         }
-        int confirm = javax.swing.JOptionPane.showConfirmDialog(this, "¿Eliminar la categoría '" + jTextFieldDNI.getText() + "'?", "Confirmar", javax.swing.JOptionPane.YES_NO_OPTION);
+        int confirm = javax.swing.JOptionPane.showConfirmDialog(this, "¿Eliminar la categoría '" + jTextFieldCategoria.getText() + "'?", "Confirmar", javax.swing.JOptionPane.YES_NO_OPTION);
         if (confirm == javax.swing.JOptionPane.YES_OPTION) {
             try {
+                String rutaAEliminar = categoriaRepository.findById(idCategoriaSeleccionada)
+                        .map(com.trinia.backend.model.Categoria::getRutaImg)
+                        .orElse(null);
+
                 categoriaRepository.deleteById(idCategoriaSeleccionada);
+                borrarImagenSiExiste(rutaAEliminar);
                 cargarCategoriasDesdeBD();
             } catch (Exception ex) {
                 javax.swing.JOptionPane.showMessageDialog(this, "No se puede eliminar porque tiene productos asociados.", "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
         }
     }
+    
+    private void borrarImagenSiExiste(String ruta) {
+        if (ruta != null && !ruta.trim().isEmpty()) {
+            try {
+                java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get(ruta));
+            } catch (java.io.IOException ignored) {
+            }
+        }
+    }
 
 
-    /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
-     */
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
@@ -135,15 +147,15 @@ public class GestionCategorias extends javax.swing.JDialog {
         lblTitulo = new javax.swing.JLabel();
         panelCentro = new javax.swing.JPanel();
         Listado = new javax.swing.JScrollPane();
-        tablaUsuarios = new javax.swing.JTable();
+        tablaCategorias = new javax.swing.JTable();
         Formulario = new javax.swing.JPanel();
         jLabel1 = new javax.swing.JLabel();
         jLabel2 = new javax.swing.JLabel();
-        jTextFieldDNI = new javax.swing.JTextField();
-        jTextFieldNombre = new javax.swing.JTextField();
+        jTextFieldCategoria = new javax.swing.JTextField();
+        jTextFieldImagen = new javax.swing.JTextField();
         btnExaminar = new javax.swing.JButton();
         panelSur = new javax.swing.JPanel();
-        btnLimipar = new javax.swing.JButton();
+        btnLimpiar = new javax.swing.JButton();
         btnGuardar = new javax.swing.JButton();
         btnEliminar = new javax.swing.JButton();
         btnCerrar = new javax.swing.JButton();
@@ -157,7 +169,7 @@ public class GestionCategorias extends javax.swing.JDialog {
         panelCentro.setBorder(javax.swing.BorderFactory.createEmptyBorder(15, 15, 5, 15));
         panelCentro.setLayout(new java.awt.GridLayout(1, 2));
 
-        tablaUsuarios.setModel(new javax.swing.table.DefaultTableModel(
+        tablaCategorias.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
                 {null, null, null, null},
                 {null, null, null, null},
@@ -168,7 +180,7 @@ public class GestionCategorias extends javax.swing.JDialog {
                 "Title 1", "Title 2", "Title 3", "Title 4"
             }
         ));
-        Listado.setViewportView(tablaUsuarios);
+        Listado.setViewportView(tablaCategorias);
 
         panelCentro.add(Listado);
 
@@ -190,14 +202,14 @@ public class GestionCategorias extends javax.swing.JDialog {
             .addGroup(FormularioLayout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(FormularioLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jTextFieldDNI)
+                    .addComponent(jTextFieldCategoria)
                     .addGroup(FormularioLayout.createSequentialGroup()
                         .addGroup(FormularioLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addComponent(jLabel1)
                             .addComponent(jLabel2))
                         .addGap(0, 0, Short.MAX_VALUE))
                     .addGroup(FormularioLayout.createSequentialGroup()
-                        .addComponent(jTextFieldNombre)
+                        .addComponent(jTextFieldImagen)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(btnExaminar)))
                 .addContainerGap())
@@ -208,12 +220,12 @@ public class GestionCategorias extends javax.swing.JDialog {
                 .addContainerGap()
                 .addComponent(jLabel1)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jTextFieldDNI, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(jTextFieldCategoria, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(18, 18, 18)
                 .addComponent(jLabel2)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(FormularioLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jTextFieldNombre, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jTextFieldImagen, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(btnExaminar))
                 .addContainerGap(314, Short.MAX_VALUE))
         );
@@ -225,8 +237,8 @@ public class GestionCategorias extends javax.swing.JDialog {
         panelSur.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 15, 15, 15));
         panelSur.setLayout(new java.awt.GridLayout(1, 4, 15, 5));
 
-        btnLimipar.setText("Limpiar");
-        panelSur.add(btnLimipar);
+        btnLimpiar.setText("Limpiar");
+        panelSur.add(btnLimpiar);
 
         btnGuardar.setText("Guardar");
         panelSur.add(btnGuardar);
@@ -260,54 +272,12 @@ public class GestionCategorias extends javax.swing.JDialog {
                 java.io.File destino = new java.io.File(carpetaDestino, nombreLimpio);
                 java.nio.file.Files.copy(origen.toPath(), destino.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 
-                jTextFieldNombre.setText(destino.getPath());
+                jTextFieldImagen.setText(destino.getPath());
             } catch (Exception ex) {
                 javax.swing.JOptionPane.showMessageDialog(this, "No se pudo copiar la imagen: " + ex.getMessage(), "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
         }
     }//GEN-LAST:event_btnExaminarActionPerformed
-
-    /**
-     * @param args the command line arguments
-     */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(GestionCategorias.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(GestionCategorias.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(GestionCategorias.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(GestionCategorias.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-
-        /* Create and display the dialog */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                GestionCategorias dialog = new GestionCategorias(new javax.swing.JFrame(), true);
-                dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-                    @Override
-                    public void windowClosing(java.awt.event.WindowEvent e) {
-                        System.exit(0);
-                    }
-                });
-                dialog.setVisible(true);
-            }
-        });
-    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JPanel Formulario;
@@ -316,14 +286,14 @@ public class GestionCategorias extends javax.swing.JDialog {
     private javax.swing.JButton btnEliminar;
     private javax.swing.JButton btnExaminar;
     private javax.swing.JButton btnGuardar;
-    private javax.swing.JButton btnLimipar;
+    private javax.swing.JButton btnLimpiar;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;
-    private javax.swing.JTextField jTextFieldDNI;
-    private javax.swing.JTextField jTextFieldNombre;
+    private javax.swing.JTextField jTextFieldCategoria;
+    private javax.swing.JTextField jTextFieldImagen;
     private javax.swing.JLabel lblTitulo;
     private javax.swing.JPanel panelCentro;
     private javax.swing.JPanel panelSur;
-    private javax.swing.JTable tablaUsuarios;
+    private javax.swing.JTable tablaCategorias;
     // End of variables declaration//GEN-END:variables
 }

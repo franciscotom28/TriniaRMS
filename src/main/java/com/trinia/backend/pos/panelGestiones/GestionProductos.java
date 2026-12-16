@@ -1,8 +1,4 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
- */
-package com.trinia.backend.pos;
+package com.trinia.backend.pos.panelGestiones;
 
 /**
  *
@@ -38,9 +34,9 @@ public class GestionProductos extends javax.swing.JDialog {
                 javax.swing.BorderFactory.createLineBorder(new java.awt.Color(120, 120, 120), 2)
         );
         Formulario.setBackground(java.awt.Color.decode("#F8F4E9"));
-        jTextFieldNombre.setEditable(false);
+        jTextFieldImagen.setEditable(false);
 
-        tablaUsuarios.setModel(new javax.swing.table.DefaultTableModel(
+        tablaProductos.setModel(new javax.swing.table.DefaultTableModel(
                 new Object[][]{},
                 new String[]{"ID", "Producto", "Categoría", "Precio (€)", "Disp.", "Imagen"}
         ) {
@@ -49,20 +45,20 @@ public class GestionProductos extends javax.swing.JDialog {
                 return false;
             }
         });
-        tablaUsuarios.setRowHeight(34);
+        tablaProductos.setRowHeight(34);
 
         btnLimipar.addActionListener(e -> limpiarFormulario());
         btnGuardar.addActionListener(e -> guardarProducto());
         btnEliminar.addActionListener(e -> eliminarProducto());
         btnCerrar.addActionListener(e -> dispose());
 
-        tablaUsuarios.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && tablaUsuarios.getSelectedRow() != -1) {
-                int fila = tablaUsuarios.getSelectedRow();
-                idProductoSeleccionado = (Integer) tablaUsuarios.getValueAt(fila, 0);
-                jTextFieldDNI.setText(tablaUsuarios.getValueAt(fila, 1).toString());
+        tablaProductos.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && tablaProductos.getSelectedRow() != -1) {
+                int fila = tablaProductos.getSelectedRow();
+                idProductoSeleccionado = (Integer) tablaProductos.getValueAt(fila, 0);
+                jTextFieldNombre.setText(tablaProductos.getValueAt(fila, 1).toString());
 
-                String nombreCat = tablaUsuarios.getValueAt(fila, 2).toString();
+                String nombreCat = tablaProductos.getValueAt(fila, 2).toString();
                 for (int i = 0; i < jComboBox1.getItemCount(); i++) {
                     if (jComboBox1.getItemAt(i).equals(nombreCat)) {
                         jComboBox1.setSelectedIndex(i);
@@ -70,11 +66,11 @@ public class GestionProductos extends javax.swing.JDialog {
                     }
                 }
 
-                jTextField1.setText(tablaUsuarios.getValueAt(fila, 3).toString());
-                jCheckBox1.setSelected("Sí".equals(tablaUsuarios.getValueAt(fila, 4).toString()));
+                jTextFieldPrecio.setText(tablaProductos.getValueAt(fila, 3).toString());
+                jCheckBox1.setSelected("Sí".equals(tablaProductos.getValueAt(fila, 4).toString()));
 
-                Object img = tablaUsuarios.getValueAt(fila, 5);
-                jTextFieldNombre.setText(img != null ? img.toString() : "");
+                Object img = tablaProductos.getValueAt(fila, 5);
+                jTextFieldImagen.setText(img != null ? img.toString() : "");
             }
         });
     }
@@ -88,7 +84,7 @@ public class GestionProductos extends javax.swing.JDialog {
             }
         }
 
-        javax.swing.table.DefaultTableModel modelo = (javax.swing.table.DefaultTableModel) tablaUsuarios.getModel();
+        javax.swing.table.DefaultTableModel modelo = (javax.swing.table.DefaultTableModel) tablaProductos.getModel();
         modelo.setRowCount(0);
         if (productoRepository == null) return;
 
@@ -107,19 +103,19 @@ public class GestionProductos extends javax.swing.JDialog {
 
     private void limpiarFormulario() {
         idProductoSeleccionado = null;
-        jTextFieldDNI.setText("");
-        jTextField1.setText("");
         jTextFieldNombre.setText("");
+        jTextFieldPrecio.setText("");
+        jTextFieldImagen.setText("");
         jCheckBox1.setSelected(true);
         if (jComboBox1.getItemCount() > 0) jComboBox1.setSelectedIndex(0);
-        tablaUsuarios.clearSelection();
-        jTextFieldDNI.requestFocus();
+        tablaProductos.clearSelection();
+        jTextFieldNombre.requestFocus();
     }
 
     private void guardarProducto() {
-        String nombreProd = jTextFieldDNI.getText().trim();
-        String precioStr = jTextField1.getText().trim().replace(",", ".");
-        String rutaImg = jTextFieldNombre.getText().trim();
+        String nombreProd = jTextFieldNombre.getText().trim();
+        String precioStr = jTextFieldPrecio.getText().trim().replace(",", ".");
+        String rutaImg = jTextFieldImagen.getText().trim();
         int idxCat = jComboBox1.getSelectedIndex();
 
         if (nombreProd.isEmpty() || precioStr.isEmpty() || idxCat < 0) {
@@ -142,11 +138,18 @@ public class GestionProductos extends javax.swing.JDialog {
                 ? productoRepository.findById(idProductoSeleccionado).orElse(new com.trinia.backend.model.Producto())
                 : new com.trinia.backend.model.Producto();
 
+        String rutaAnterior = p.getRutaImg();
+        String nuevaRuta = rutaImg.isEmpty() ? null : rutaImg;
+
+        if (rutaAnterior != null && !rutaAnterior.equals(nuevaRuta)) {
+            borrarImagenSiExiste(rutaAnterior);
+        }
+
         p.setNombreProd(nombreProd);
         p.setPrecio(precio);
         p.setCategoria(catSeleccionada);
         p.setDisponible(jCheckBox1.isSelected());
-        p.setRutaImg(rutaImg.isEmpty() ? null : rutaImg);
+        p.setRutaImg(nuevaRuta);
         productoRepository.save(p);
 
         cargarProductosDesdeBD();
@@ -158,10 +161,15 @@ public class GestionProductos extends javax.swing.JDialog {
             javax.swing.JOptionPane.showMessageDialog(this, "Selecciona primero un producto de la tabla.");
             return;
         }
-        int confirm = javax.swing.JOptionPane.showConfirmDialog(this, "¿Eliminar el producto '" + jTextFieldDNI.getText() + "'?", "Confirmar", javax.swing.JOptionPane.YES_NO_OPTION);
+        int confirm = javax.swing.JOptionPane.showConfirmDialog(this, "¿Eliminar el producto '" + jTextFieldNombre.getText() + "'?", "Confirmar", javax.swing.JOptionPane.YES_NO_OPTION);
         if (confirm == javax.swing.JOptionPane.YES_OPTION) {
             try {
+                String rutaAEliminar = productoRepository.findById(idProductoSeleccionado)
+                        .map(com.trinia.backend.model.Producto::getRutaImg)
+                        .orElse(null);
+
                 productoRepository.deleteById(idProductoSeleccionado);
+                borrarImagenSiExiste(rutaAEliminar);
                 cargarProductosDesdeBD();
             } catch (Exception ex) {
                 javax.swing.JOptionPane.showMessageDialog(this, "No se puede eliminar porque este producto ya aparece en comandas.", "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
@@ -169,12 +177,15 @@ public class GestionProductos extends javax.swing.JDialog {
         }
     }
 
+    private void borrarImagenSiExiste(String ruta) {
+        if (ruta != null && !ruta.trim().isEmpty()) {
+            try {
+                java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get(ruta));
+            } catch (java.io.IOException ignored) {
+            }
+        }
+    }
 
-    /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
-     */
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
@@ -182,15 +193,15 @@ public class GestionProductos extends javax.swing.JDialog {
         lblTitulo = new javax.swing.JLabel();
         panelCentro = new javax.swing.JPanel();
         Listado = new javax.swing.JScrollPane();
-        tablaUsuarios = new javax.swing.JTable();
+        tablaProductos = new javax.swing.JTable();
         Formulario = new javax.swing.JPanel();
         jLabel1 = new javax.swing.JLabel();
         jLabel2 = new javax.swing.JLabel();
-        jTextFieldDNI = new javax.swing.JTextField();
         jTextFieldNombre = new javax.swing.JTextField();
+        jTextFieldImagen = new javax.swing.JTextField();
         btnExaminar = new javax.swing.JButton();
         jLabel3 = new javax.swing.JLabel();
-        jTextField1 = new javax.swing.JTextField();
+        jTextFieldPrecio = new javax.swing.JTextField();
         jLabel4 = new javax.swing.JLabel();
         jComboBox1 = new javax.swing.JComboBox<>();
         jCheckBox1 = new javax.swing.JCheckBox();
@@ -209,7 +220,7 @@ public class GestionProductos extends javax.swing.JDialog {
         panelCentro.setBorder(javax.swing.BorderFactory.createEmptyBorder(15, 15, 5, 15));
         panelCentro.setLayout(new java.awt.GridLayout(1, 2));
 
-        tablaUsuarios.setModel(new javax.swing.table.DefaultTableModel(
+        tablaProductos.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
                 {null, null, null, null},
                 {null, null, null, null},
@@ -220,7 +231,7 @@ public class GestionProductos extends javax.swing.JDialog {
                 "Title 1", "Title 2", "Title 3", "Title 4"
             }
         ));
-        Listado.setViewportView(tablaUsuarios);
+        Listado.setViewportView(tablaProductos);
 
         panelCentro.add(Listado);
 
@@ -228,9 +239,9 @@ public class GestionProductos extends javax.swing.JDialog {
 
         jLabel2.setText("Imagen:");
 
-        jTextFieldNombre.addActionListener(new java.awt.event.ActionListener() {
+        jTextFieldImagen.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jTextFieldNombreActionPerformed(evt);
+                jTextFieldImagenActionPerformed(evt);
             }
         });
 
@@ -254,10 +265,10 @@ public class GestionProductos extends javax.swing.JDialog {
             .addGroup(FormularioLayout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(FormularioLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jTextField1)
-                    .addComponent(jTextFieldDNI)
+                    .addComponent(jTextFieldPrecio)
+                    .addComponent(jTextFieldNombre)
                     .addGroup(FormularioLayout.createSequentialGroup()
-                        .addComponent(jTextFieldNombre, javax.swing.GroupLayout.DEFAULT_SIZE, 958, Short.MAX_VALUE)
+                        .addComponent(jTextFieldImagen, javax.swing.GroupLayout.DEFAULT_SIZE, 958, Short.MAX_VALUE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(btnExaminar))
                     .addGroup(FormularioLayout.createSequentialGroup()
@@ -277,17 +288,17 @@ public class GestionProductos extends javax.swing.JDialog {
                 .addContainerGap()
                 .addComponent(jLabel1)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jTextFieldDNI, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(jTextFieldNombre, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(18, 18, 18)
                 .addComponent(jLabel2)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(FormularioLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jTextFieldNombre, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jTextFieldImagen, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(btnExaminar))
                 .addGap(18, 18, 18)
                 .addComponent(jLabel3)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jTextField1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(jTextFieldPrecio, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(18, 18, 18)
                 .addComponent(jLabel4)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -339,58 +350,16 @@ public class GestionProductos extends javax.swing.JDialog {
                 java.io.File destino = new java.io.File(carpetaDestino, nombreLimpio);
                 java.nio.file.Files.copy(origen.toPath(), destino.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 
-                jTextFieldNombre.setText(destino.getPath());
+                jTextFieldImagen.setText(destino.getPath());
             } catch (Exception ex) {
                 javax.swing.JOptionPane.showMessageDialog(this, "No se pudo copiar la imagen: " + ex.getMessage(), "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
         }
     }//GEN-LAST:event_btnExaminarActionPerformed
 
-    private void jTextFieldNombreActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextFieldNombreActionPerformed
+    private void jTextFieldImagenActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextFieldImagenActionPerformed
         // TODO add your handling code here:
-    }//GEN-LAST:event_jTextFieldNombreActionPerformed
-
-    /**
-     * @param args the command line arguments
-     */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(GestionProductos.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(GestionProductos.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(GestionProductos.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(GestionProductos.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-
-        /* Create and display the dialog */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                GestionProductos dialog = new GestionProductos(new javax.swing.JFrame(), true);
-                dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-                    @Override
-                    public void windowClosing(java.awt.event.WindowEvent e) {
-                        System.exit(0);
-                    }
-                });
-                dialog.setVisible(true);
-            }
-        });
-    }
+    }//GEN-LAST:event_jTextFieldImagenActionPerformed
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JPanel Formulario;
@@ -406,12 +375,12 @@ public class GestionProductos extends javax.swing.JDialog {
     private javax.swing.JLabel jLabel2;
     private javax.swing.JLabel jLabel3;
     private javax.swing.JLabel jLabel4;
-    private javax.swing.JTextField jTextField1;
-    private javax.swing.JTextField jTextFieldDNI;
+    private javax.swing.JTextField jTextFieldImagen;
     private javax.swing.JTextField jTextFieldNombre;
+    private javax.swing.JTextField jTextFieldPrecio;
     private javax.swing.JLabel lblTitulo;
     private javax.swing.JPanel panelCentro;
     private javax.swing.JPanel panelSur;
-    private javax.swing.JTable tablaUsuarios;
+    private javax.swing.JTable tablaProductos;
     // End of variables declaration//GEN-END:variables
 }

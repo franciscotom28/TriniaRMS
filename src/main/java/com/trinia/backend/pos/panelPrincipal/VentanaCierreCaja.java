@@ -1,37 +1,19 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
- */
-package com.trinia.backend.pos;
+package com.trinia.backend.pos.panelPrincipal;
+
+import com.trinia.backend.service.CajaService;
 
 /**
  *
  * @author Francisco José Tomé Cañada
  */
-
 @org.springframework.context.annotation.Lazy
 @org.springframework.stereotype.Component
 public class VentanaCierreCaja extends javax.swing.JDialog {
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.repository.CierreCajaRepository cierreCajaRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.repository.CobroRepository cobroRepository;
+    private CajaService cajaService;
 
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.repository.ComandaRepository comandaRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.config.SesionService sesionService;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.trinia.backend.config.EmpresaConfigService empresaConfigService;
-
-    private java.time.LocalDateTime fechaInicioTurno;
-    private java.math.BigDecimal efectivoSistema = java.math.BigDecimal.ZERO;
-    private java.math.BigDecimal totalTarjeta = java.math.BigDecimal.ZERO;
-    private java.math.BigDecimal totalBizum = java.math.BigDecimal.ZERO;
-    private java.math.BigDecimal totalRecaudado = java.math.BigDecimal.ZERO;
+    private CajaService.ResumenTurno resumenActual;
 
     @org.springframework.beans.factory.annotation.Autowired
     public VentanaCierreCaja() {
@@ -54,8 +36,11 @@ public class VentanaCierreCaja extends javax.swing.JDialog {
 
         // Recalcular descuadre en tiempo real mientras se escribe el efectivo contado
         txtEfectivoContado.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
             public void insertUpdate(javax.swing.event.DocumentEvent e) { actualizarDescuadre(); }
+            @Override
             public void removeUpdate(javax.swing.event.DocumentEvent e) { actualizarDescuadre(); }
+            @Override
             public void changedUpdate(javax.swing.event.DocumentEvent e) { actualizarDescuadre(); }
         });
 
@@ -65,9 +50,7 @@ public class VentanaCierreCaja extends javax.swing.JDialog {
 
     public void abrirCierreTurnoActual(java.awt.Component parent) {
         // 1. Comprobar si quedan comandas abiertas antes de cerrar caja
-        long mesasAbiertas = comandaRepository.findAll().stream()
-                .filter(c -> "ABIERTA".equalsIgnoreCase(c.getEstado()))
-                .count();
+        long mesasAbiertas = cajaService.contarMesasAbiertas();
         if (mesasAbiertas > 0) {
             int resp = javax.swing.JOptionPane.showConfirmDialog(
                     parent,
@@ -79,40 +62,21 @@ public class VentanaCierreCaja extends javax.swing.JDialog {
             if (resp != javax.swing.JOptionPane.YES_OPTION) return;
         }
 
-        // 2. Determinar desde qué fecha/hora calcular (último cierre o inicio de registros)
-        java.util.Optional<com.trinia.backend.model.CierreCaja> ultimoCierre = cierreCajaRepository.findTopByOrderByFechaCierreDesc();
-        fechaInicioTurno = ultimoCierre.map(com.trinia.backend.model.CierreCaja::getFechaCierre)
-                .orElse(java.time.LocalDateTime.of(2000, 1, 1, 0, 0));
-
-        java.time.LocalDateTime ahora = java.time.LocalDateTime.now();
+        // 2. Obtener resumen calculado desde CajaService
+        resumenActual = cajaService.calcularResumenTurnoActual();
         java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-        String textoDesde = ultimoCierre.isPresent() ? fechaInicioTurno.format(fmt) : "Inicio de actividad";
-        lblPeriodo.setText("Cierre de Caja   |   Desde: " + textoDesde + "   Hasta: " + ahora.format(fmt));
+        String textoDesde = resumenActual.tieneCierrePrevio()
+                ? resumenActual.fechaInicio().format(fmt)
+                : "Inicio de actividad";
+        lblPeriodo.setText("Cierre de Caja   |   Desde: " + textoDesde + "   Hasta: " + resumenActual.fechaFin().format(fmt));
 
-        // 3. Calcular sumas por método de pago desde Cobros
-        efectivoSistema = java.math.BigDecimal.ZERO;
-        totalTarjeta = java.math.BigDecimal.ZERO;
-        totalBizum = java.math.BigDecimal.ZERO;
+        lblEfectivo.setText(String.format("%.2f €", resumenActual.efectivo()));
+        lblTarjeta.setText(String.format("%.2f €", resumenActual.tarjeta()));
+        lblBizum.setText(String.format("%.2f €", resumenActual.bizum()));
+        lblTotalRecaudado.setText(String.format("%.2f €", resumenActual.totalRecaudado()));
 
-        java.util.List<com.trinia.backend.model.Cobro> cobros = cobroRepository.findCobrosEntreFechas(fechaInicioTurno, ahora);
-        for (com.trinia.backend.model.Cobro c : cobros) {
-            if ("Efectivo".equalsIgnoreCase(c.getMetodo())) {
-                efectivoSistema = efectivoSistema.add(c.getImporte());
-            } else if ("Tarjeta".equalsIgnoreCase(c.getMetodo())) {
-                totalTarjeta = totalTarjeta.add(c.getImporte());
-            } else if ("Bizum".equalsIgnoreCase(c.getMetodo())) {
-                totalBizum = totalBizum.add(c.getImporte());
-            }
-        }
-        totalRecaudado = efectivoSistema.add(totalTarjeta).add(totalBizum);
-
-        lblEfectivo.setText(String.format("%.2f €", efectivoSistema));
-        lblTarjeta.setText(String.format("%.2f €", totalTarjeta));
-        lblBizum.setText(String.format("%.2f €", totalBizum));
-        lblTotalRecaudado.setText(String.format("%.2f €", totalRecaudado));
-
-        txtEfectivoContado.setText(efectivoSistema.toPlainString());
+        txtEfectivoContado.setText(resumenActual.efectivo().toPlainString());
         actualizarDescuadre();
 
         setSize(680, 440);
@@ -121,10 +85,11 @@ public class VentanaCierreCaja extends javax.swing.JDialog {
     }
 
     private void actualizarDescuadre() {
+        if (resumenActual == null) return;
         String texto = txtEfectivoContado.getText().trim().replace(",", ".");
         try {
             java.math.BigDecimal contado = texto.isEmpty() ? java.math.BigDecimal.ZERO : new java.math.BigDecimal(texto);
-            java.math.BigDecimal descuadre = contado.subtract(efectivoSistema);
+            java.math.BigDecimal descuadre = contado.subtract(resumenActual.efectivo());
             lblDescuadre.setText(String.format("%+.2f €", descuadre));
             lblDescuadre.setForeground(descuadre.compareTo(java.math.BigDecimal.ZERO) < 0
                     ? new java.awt.Color(198, 40, 40)
@@ -145,39 +110,9 @@ public class VentanaCierreCaja extends javax.swing.JDialog {
             return;
         }
 
-        java.time.LocalDateTime ahora = java.time.LocalDateTime.now();
-        com.trinia.backend.model.Usuario usuario = (sesionService != null) ? sesionService.getUsuarioActual() : null;
+        String informeZ = cajaService.registrarCierreZ(resumenActual, contado);
 
-        // 1. Guardar marca de cierre en CierresCaja
-        com.trinia.backend.model.CierreCaja cierre = new com.trinia.backend.model.CierreCaja();
-        cierre.setUsuario(usuario);
-        cierre.setFechaCierre(ahora);
-        cierre.setEfectivoContado(contado);
-        cierreCajaRepository.save(cierre);
-
-        // 2. Mostrar informe impreso de Cierre Z
-        java.math.BigDecimal descuadre = contado.subtract(efectivoSistema);
-        java.util.Properties emp = (empresaConfigService != null) ? empresaConfigService.cargarDatos() : new java.util.Properties();
-        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("========================================\n");
-        sb.append("  ").append(emp.getProperty("empresa.nombreComercial", "TRINIA POS").toUpperCase()).append("\n");
-        sb.append("            INFORME CIERRE Z\n");
-        sb.append("========================================\n");
-        sb.append("Fecha cierre: ").append(ahora.format(fmt)).append("\n");
-        if (usuario != null) sb.append("Responsable:  ").append(usuario.getNombre()).append("\n");
-        sb.append("----------------------------------------\n");
-        sb.append(String.format("Efectivo (Sistema):         %8.2f €\n", efectivoSistema));
-        sb.append(String.format("Tarjeta:                    %8.2f €\n", totalTarjeta));
-        sb.append(String.format("Bizum:                      %8.2f €\n", totalBizum));
-        sb.append("----------------------------------------\n");
-        sb.append(String.format("TOTAL RECAUDADO:            %8.2f €\n", totalRecaudado));
-        sb.append(String.format("Efectivo en cajón:          %8.2f €\n", contado));
-        sb.append(String.format("Descuadre:                  %+8.2f €\n", descuadre));
-        sb.append("========================================\n");
-
-        javax.swing.JTextArea area = new javax.swing.JTextArea(sb.toString());
+        javax.swing.JTextArea area = new javax.swing.JTextArea(informeZ);
         area.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 13));
         area.setEditable(false);
         javax.swing.JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(area), "Cierre Z Completado", javax.swing.JOptionPane.INFORMATION_MESSAGE);
@@ -282,48 +217,6 @@ public class VentanaCierreCaja extends javax.swing.JDialog {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
-
-    /**
-     * @param args the command line arguments
-     */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(VentanaCierreCaja.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(VentanaCierreCaja.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(VentanaCierreCaja.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(VentanaCierreCaja.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-
-        /* Create and display the dialog */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                VentanaCierreCaja dialog = new VentanaCierreCaja(new javax.swing.JFrame(), true);
-                dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-                    @Override
-                    public void windowClosing(java.awt.event.WindowEvent e) {
-                        System.exit(0);
-                    }
-                });
-                dialog.setVisible(true);
-            }
-        });
-    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jButtonCancelar;

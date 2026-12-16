@@ -20,7 +20,7 @@ public class Cobro {
     private Comanda comanda;
 
     @Column(name = "metodo", nullable = false, length = 30)
-    private String metodo; // "EFECTIVO", "TARJETA"
+    private String metodo; // "EFECTIVO", "TARJETA, BIZUM"
 
     @Column(name = "importe", nullable = false, precision = 10, scale = 2)
     private BigDecimal importe;
