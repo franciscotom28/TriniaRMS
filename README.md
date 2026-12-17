@@ -79,7 +79,7 @@ FLUSH PRIVILEGES;
 
 ### 3. Clonar y ejecutar el proyecto
 ```bash
-git clone https://github.com
+git clone https://github.com/franciscotom28/TriniaRMS.git
 cd TriniaRMS
 mvn spring-boot:run
 ```

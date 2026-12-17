@@ -33,14 +33,27 @@ public class ConsultaTickets extends javax.swing.JDialog {
     }
 
     private void configurarVentana() {
-        ((javax.swing.JPanel) getContentPane()).setBorder(
-                javax.swing.BorderFactory.createLineBorder(new java.awt.Color(120, 120, 120), 2)
-        );
-        getContentPane().setBackground(java.awt.Color.decode("#F8F4E9"));
+        java.awt.Color fondoArena = java.awt.Color.decode("#EAE3D2");
+        java.awt.Color colorCrema = java.awt.Color.decode("#F8F4E9");
 
+        ((javax.swing.JPanel) getContentPane()).setBorder(
+                javax.swing.BorderFactory.createCompoundBorder(
+                        javax.swing.BorderFactory.createLineBorder(new java.awt.Color(120, 120, 120), 2),
+                        javax.swing.BorderFactory.createEmptyBorder(15, 15, 10, 15)
+                )
+        );
+        getContentPane().setBackground(fondoArena);
+        ((java.awt.BorderLayout) getContentPane().getLayout()).setHgap(15);
+
+        // Ensanchar ligeramente el panel del ticket (410 px) para que quepan las 42 columnas sin scroll horizontal
+        jScrollPane2.setPreferredSize(new java.awt.Dimension(410, 100));
+        jScrollPane2.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(195, 188, 175), 1));
         txtVistaTicket.setEditable(false);
         txtVistaTicket.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 13));
+        txtVistaTicket.setBackground(colorCrema);
+        txtVistaTicket.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 14, 12, 14));
 
+        // Estilizar tabla y cabecera
         tablaTickets.setModel(new javax.swing.table.DefaultTableModel(
                 new Object[][]{},
                 new String[]{"Nº Ticket", "Fecha Cobro", "Mesa", "Atendido por", "Total (€)"}
@@ -50,8 +63,20 @@ public class ConsultaTickets extends javax.swing.JDialog {
                 return false;
             }
         });
-        tablaTickets.setRowHeight(32);
+        tablaTickets.setRowHeight(34);
+        tablaTickets.setFont(new java.awt.Font("Arial", java.awt.Font.PLAIN, 13));
         tablaTickets.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        jScrollPane1.getViewport().setBackground(java.awt.Color.WHITE);
+        jScrollPane1.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(195, 188, 175), 1));
+        tablaTickets.getTableHeader().setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 14));
+        tablaTickets.getTableHeader().setBackground(new java.awt.Color(235, 228, 215));
+
+        // Estilizar panel inferior y botones
+        jPanel2.setBackground(fondoArena);
+        jPanel2.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 0, 4, 0));
+
+        estilizarBoton(btnReimprimir, new java.awt.Dimension(190, 44));
+        estilizarBoton(btnCerrar, new java.awt.Dimension(130, 44));
 
         tablaTickets.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && tablaTickets.getSelectedRow() != -1) {
@@ -61,6 +86,14 @@ public class ConsultaTickets extends javax.swing.JDialog {
 
         btnReimprimir.addActionListener(e -> reimprimirCopiaTicket());
         btnCerrar.addActionListener(e -> dispose());
+    }
+
+    private void estilizarBoton(javax.swing.JButton boton, java.awt.Dimension tamano) {
+        boton.setPreferredSize(tamano);
+        boton.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 14));
+        boton.setBackground(java.awt.Color.decode("#F8F4E9"));
+        boton.setFocusPainted(false);
+        boton.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(150, 150, 150), 1, true));
     }
 
     public void cargarTicketsDesdeBD() {

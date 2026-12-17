@@ -30,11 +30,28 @@ public class GestionProductos extends javax.swing.JDialog {
     }
 
     private void configurarFormulario() {
+        java.awt.Color fondoArena = java.awt.Color.decode("#EAE3D2");
         ((javax.swing.JPanel) getContentPane()).setBorder(
                 javax.swing.BorderFactory.createLineBorder(new java.awt.Color(120, 120, 120), 2)
         );
-        Formulario.setBackground(java.awt.Color.decode("#F8F4E9"));
+        getContentPane().setBackground(fondoArena);
+        lblTitulo.setBackground(fondoArena);
+        lblTitulo.setOpaque(true);
+        lblTitulo.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 20));
+        lblTitulo.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        lblTitulo.setBorder(javax.swing.BorderFactory.createEmptyBorder(15, 10, 5, 10));
+
+        panelCentro.setBackground(fondoArena);
+        panelDerecho.setBackground(fondoArena);
+        Formulario.setBackground(fondoArena);
+        panelSur.setBackground(fondoArena);
+        jCheckBox1.setBackground(fondoArena);
         jTextFieldImagen.setEditable(false);
+
+        escalarIconoBoton(btnLimpiar, 68, 68);
+        escalarIconoBoton(btnGuardar, 68, 68);
+        escalarIconoBoton(btnEliminar, 68, 68);
+        escalarIconoBoton(btnCerrar, 68, 68);
 
         tablaProductos.setModel(new javax.swing.table.DefaultTableModel(
                 new Object[][]{},
@@ -46,8 +63,11 @@ public class GestionProductos extends javax.swing.JDialog {
             }
         });
         tablaProductos.setRowHeight(34);
-
-        btnLimipar.addActionListener(e -> limpiarFormulario());
+        Listado.getViewport().setBackground(java.awt.Color.WHITE);
+        Listado.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(195, 188, 175), 1));
+        tablaProductos.getTableHeader().setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 14));
+        tablaProductos.getTableHeader().setBackground(new java.awt.Color(235, 228, 215));
+            btnLimpiar.addActionListener(e -> limpiarFormulario());
         btnGuardar.addActionListener(e -> guardarProducto());
         btnEliminar.addActionListener(e -> eliminarProducto());
         btnCerrar.addActionListener(e -> dispose());
@@ -57,20 +77,10 @@ public class GestionProductos extends javax.swing.JDialog {
                 int fila = tablaProductos.getSelectedRow();
                 idProductoSeleccionado = (Integer) tablaProductos.getValueAt(fila, 0);
                 jTextFieldNombre.setText(tablaProductos.getValueAt(fila, 1).toString());
-
-                String nombreCat = tablaProductos.getValueAt(fila, 2).toString();
-                for (int i = 0; i < jComboBox1.getItemCount(); i++) {
-                    if (jComboBox1.getItemAt(i).equals(nombreCat)) {
-                        jComboBox1.setSelectedIndex(i);
-                        break;
-                    }
-                }
-
+                jComboBox1.setSelectedItem(tablaProductos.getValueAt(fila, 2).toString());
                 jTextFieldPrecio.setText(tablaProductos.getValueAt(fila, 3).toString());
                 jCheckBox1.setSelected("Sí".equals(tablaProductos.getValueAt(fila, 4).toString()));
-
-                Object img = tablaProductos.getValueAt(fila, 5);
-                jTextFieldImagen.setText(img != null ? img.toString() : "");
+                jTextFieldImagen.setText(tablaProductos.getValueAt(fila, 5).toString());
             }
         });
     }
@@ -185,6 +195,55 @@ public class GestionProductos extends javax.swing.JDialog {
             }
         }
     }
+    
+    private void escalarIconoBoton(javax.swing.JButton boton, int ancho, int alto) {
+        if (boton.getIcon() instanceof javax.swing.ImageIcon iconoOriginal) {
+            int radio = 14;
+
+            java.awt.image.BufferedImage imgRedondeada = new java.awt.image.BufferedImage(
+                    ancho, alto, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g2 = imgRedondeada.createGraphics();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+            java.awt.geom.RoundRectangle2D forma = new java.awt.geom.RoundRectangle2D.Float(0, 0, ancho, alto, radio, radio);
+            g2.setClip(forma);
+            g2.setColor(java.awt.Color.decode("#F8F4E9"));
+            g2.fill(forma);
+            g2.drawImage(iconoOriginal.getImage(), 0, 0, ancho, alto, null);
+            g2.dispose();
+
+            boton.setIcon(new javax.swing.ImageIcon(imgRedondeada));
+            boton.setText("");
+            boton.setMargin(new java.awt.Insets(0, 0, 0, 0));
+            boton.setIconTextGap(0);
+            boton.setPreferredSize(new java.awt.Dimension(ancho + 2, alto + 2));
+            boton.setFocusPainted(false);
+            boton.setContentAreaFilled(false);
+
+            javax.swing.border.Border bordeNormal = javax.swing.BorderFactory.createLineBorder(new java.awt.Color(150, 150, 150), 1, true);
+            javax.swing.border.Border bordePulsado = javax.swing.BorderFactory.createCompoundBorder(
+                    javax.swing.BorderFactory.createLineBorder(new java.awt.Color(60, 120, 210), 2, true),
+                    javax.swing.BorderFactory.createEmptyBorder(2, 2, 0, 0)
+            );
+
+            boton.setBorder(bordeNormal);
+            boton.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mousePressed(java.awt.event.MouseEvent e) {
+                    if (!boton.isEnabled()) return;
+                    boton.setBorder(bordePulsado);
+                }
+
+                @Override
+                public void mouseReleased(java.awt.event.MouseEvent e) {
+                    if (!boton.isEnabled()) return;
+                    boton.setBorder(bordeNormal);
+                }
+            });
+        }
+    }
+
 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
@@ -194,6 +253,7 @@ public class GestionProductos extends javax.swing.JDialog {
         panelCentro = new javax.swing.JPanel();
         Listado = new javax.swing.JScrollPane();
         tablaProductos = new javax.swing.JTable();
+        panelDerecho = new javax.swing.JPanel();
         Formulario = new javax.swing.JPanel();
         jLabel1 = new javax.swing.JLabel();
         jLabel2 = new javax.swing.JLabel();
@@ -206,7 +266,7 @@ public class GestionProductos extends javax.swing.JDialog {
         jComboBox1 = new javax.swing.JComboBox<>();
         jCheckBox1 = new javax.swing.JCheckBox();
         panelSur = new javax.swing.JPanel();
-        btnLimipar = new javax.swing.JButton();
+        btnLimpiar = new javax.swing.JButton();
         btnGuardar = new javax.swing.JButton();
         btnEliminar = new javax.swing.JButton();
         btnCerrar = new javax.swing.JButton();
@@ -217,7 +277,7 @@ public class GestionProductos extends javax.swing.JDialog {
         lblTitulo.setText("Gestión de productos");
         getContentPane().add(lblTitulo, java.awt.BorderLayout.NORTH);
 
-        panelCentro.setBorder(javax.swing.BorderFactory.createEmptyBorder(15, 15, 5, 15));
+        panelCentro.setBorder(javax.swing.BorderFactory.createEmptyBorder(15, 15, 15, 15));
         panelCentro.setLayout(new java.awt.GridLayout(1, 2));
 
         tablaProductos.setModel(new javax.swing.table.DefaultTableModel(
@@ -235,10 +295,20 @@ public class GestionProductos extends javax.swing.JDialog {
 
         panelCentro.add(Listado);
 
+        getContentPane().add(panelCentro, java.awt.BorderLayout.CENTER);
+
+        panelDerecho.setPreferredSize(new java.awt.Dimension(420, 400));
+        panelDerecho.setLayout(new java.awt.BorderLayout());
+
+        jLabel1.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
         jLabel1.setText("Nombre de productos:");
 
+        jLabel2.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
         jLabel2.setText("Imagen:");
 
+        jTextFieldNombre.setPreferredSize(new java.awt.Dimension(0, 32));
+
+        jTextFieldImagen.setPreferredSize(new java.awt.Dimension(0, 32));
         jTextFieldImagen.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 jTextFieldImagenActionPerformed(evt);
@@ -252,10 +322,17 @@ public class GestionProductos extends javax.swing.JDialog {
             }
         });
 
+        jLabel3.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
         jLabel3.setText("Precio:");
 
+        jTextFieldPrecio.setPreferredSize(new java.awt.Dimension(0, 32));
+
+        jLabel4.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
         jLabel4.setText("Categorias:");
 
+        jComboBox1.setPreferredSize(new java.awt.Dimension(0, 32));
+
+        jCheckBox1.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
         jCheckBox1.setText("Disponible");
 
         javax.swing.GroupLayout FormularioLayout = new javax.swing.GroupLayout(Formulario);
@@ -265,20 +342,20 @@ public class GestionProductos extends javax.swing.JDialog {
             .addGroup(FormularioLayout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(FormularioLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jTextFieldPrecio)
-                    .addComponent(jTextFieldNombre)
+                    .addComponent(jTextFieldPrecio, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(jTextFieldNombre, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(FormularioLayout.createSequentialGroup()
-                        .addComponent(jTextFieldImagen, javax.swing.GroupLayout.DEFAULT_SIZE, 958, Short.MAX_VALUE)
+                        .addComponent(jTextFieldImagen, javax.swing.GroupLayout.DEFAULT_SIZE, 274, Short.MAX_VALUE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(btnExaminar))
                     .addGroup(FormularioLayout.createSequentialGroup()
                         .addGroup(FormularioLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addComponent(jLabel1)
                             .addComponent(jLabel2)
-                            .addComponent(jComboBox1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jCheckBox1, javax.swing.GroupLayout.PREFERRED_SIZE, 85, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(jLabel3)
+                            .addComponent(jCheckBox1)
                             .addComponent(jLabel4)
-                            .addComponent(jLabel3))
+                            .addComponent(jComboBox1, javax.swing.GroupLayout.PREFERRED_SIZE, 200, javax.swing.GroupLayout.PREFERRED_SIZE))
                         .addGap(0, 0, Short.MAX_VALUE)))
                 .addContainerGap())
         );
@@ -305,29 +382,42 @@ public class GestionProductos extends javax.swing.JDialog {
                 .addComponent(jComboBox1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(18, 18, 18)
                 .addComponent(jCheckBox1)
-                .addContainerGap(109, Short.MAX_VALUE))
+                .addContainerGap(784, Short.MAX_VALUE))
         );
 
-        panelCentro.add(Formulario);
+        panelDerecho.add(Formulario, java.awt.BorderLayout.CENTER);
 
-        getContentPane().add(panelCentro, java.awt.BorderLayout.CENTER);
-
+        panelSur.setBackground(new java.awt.Color(234, 227, 210));
         panelSur.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 15, 15, 15));
-        panelSur.setLayout(new java.awt.GridLayout(1, 4, 15, 5));
+        panelSur.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 15, 5));
 
-        btnLimipar.setText("Limpiar");
-        panelSur.add(btnLimipar);
+        btnLimpiar.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
+        btnLimpiar.setIcon(new javax.swing.ImageIcon(getClass().getResource("/iconos/bLimpiar.jpg"))); // NOI18N
+        btnLimpiar.setFocusPainted(false);
+        btnLimpiar.setPreferredSize(new java.awt.Dimension(100, 48));
+        panelSur.add(btnLimpiar);
 
-        btnGuardar.setText("Guardar");
+        btnGuardar.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
+        btnGuardar.setIcon(new javax.swing.ImageIcon(getClass().getResource("/iconos/bGuardar.jpg"))); // NOI18N
+        btnGuardar.setFocusPainted(false);
+        btnGuardar.setPreferredSize(new java.awt.Dimension(100, 48));
         panelSur.add(btnGuardar);
 
-        btnEliminar.setText("Eliminar");
+        btnEliminar.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
+        btnEliminar.setIcon(new javax.swing.ImageIcon(getClass().getResource("/iconos/bEliminar.jpg"))); // NOI18N
+        btnEliminar.setFocusPainted(false);
+        btnEliminar.setPreferredSize(new java.awt.Dimension(100, 48));
         panelSur.add(btnEliminar);
 
-        btnCerrar.setText("Cerrar");
+        btnCerrar.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
+        btnCerrar.setIcon(new javax.swing.ImageIcon(getClass().getResource("/iconos/salir.jpg"))); // NOI18N
+        btnCerrar.setFocusPainted(false);
+        btnCerrar.setPreferredSize(new java.awt.Dimension(100, 48));
         panelSur.add(btnCerrar);
 
-        getContentPane().add(panelSur, java.awt.BorderLayout.SOUTH);
+        panelDerecho.add(panelSur, java.awt.BorderLayout.SOUTH);
+
+        getContentPane().add(panelDerecho, java.awt.BorderLayout.LINE_END);
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
@@ -368,7 +458,7 @@ public class GestionProductos extends javax.swing.JDialog {
     private javax.swing.JButton btnEliminar;
     private javax.swing.JButton btnExaminar;
     private javax.swing.JButton btnGuardar;
-    private javax.swing.JButton btnLimipar;
+    private javax.swing.JButton btnLimpiar;
     private javax.swing.JCheckBox jCheckBox1;
     private javax.swing.JComboBox<String> jComboBox1;
     private javax.swing.JLabel jLabel1;
@@ -380,6 +470,7 @@ public class GestionProductos extends javax.swing.JDialog {
     private javax.swing.JTextField jTextFieldPrecio;
     private javax.swing.JLabel lblTitulo;
     private javax.swing.JPanel panelCentro;
+    private javax.swing.JPanel panelDerecho;
     private javax.swing.JPanel panelSur;
     private javax.swing.JTable tablaProductos;
     // End of variables declaration//GEN-END:variables

@@ -32,11 +32,37 @@ public class ConsultaCierresCaja extends javax.swing.JDialog {
     }
 
     private void configurarVentana() {
-        ((javax.swing.JPanel) getContentPane()).setBorder(
-                javax.swing.BorderFactory.createLineBorder(new java.awt.Color(120, 120, 120), 2)
-        );
-        getContentPane().setBackground(java.awt.Color.decode("#F8F4E9"));
+        java.awt.Color fondoArena = java.awt.Color.decode("#EAE3D2");
+        java.awt.Color colorCrema = java.awt.Color.decode("#F8F4E9");
 
+        ((javax.swing.JPanel) getContentPane()).setBorder(
+                javax.swing.BorderFactory.createCompoundBorder(
+                        javax.swing.BorderFactory.createLineBorder(new java.awt.Color(120, 120, 120), 2),
+                        javax.swing.BorderFactory.createEmptyBorder(15, 15, 10, 15)
+                )
+        );
+        getContentPane().setBackground(fondoArena);
+        ((java.awt.BorderLayout) getContentPane().getLayout()).setHgap(15);
+
+        // Fijar ancho del panel derecho para que no baile al cambiar de fila
+        jPanel1.setPreferredSize(new java.awt.Dimension(360, 0));
+        jPanel1.setBackground(colorCrema);
+        jPanel1.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+                javax.swing.BorderFactory.createLineBorder(new java.awt.Color(195, 188, 175), 1),
+                javax.swing.BorderFactory.createEmptyBorder(15, 20, 15, 20)
+        ));
+
+        java.awt.Font fuenteDetalle = new java.awt.Font("Arial", java.awt.Font.PLAIN, 14);
+        java.awt.Font fuenteNegrita = new java.awt.Font("Arial", java.awt.Font.BOLD, 15);
+        lblPeriodoDetalle.setFont(fuenteDetalle);
+        lblEfectivoDetalle.setFont(fuenteDetalle);
+        lblTarjetaDetalle.setFont(fuenteDetalle);
+        lblBizumDetalle.setFont(fuenteDetalle);
+        lblTotalDetalle.setFont(fuenteNegrita);
+        lblContadoDetalle.setFont(fuenteDetalle);
+        lblDescuadreDetalle.setFont(fuenteNegrita);
+
+        // Estilizar tabla y cabecera
         tablaCierres.setModel(new javax.swing.table.DefaultTableModel(
                 new Object[][]{},
                 new String[]{"Nº Z", "Fecha y Hora Cierre", "Responsable", "Contado (€)"}
@@ -46,8 +72,20 @@ public class ConsultaCierresCaja extends javax.swing.JDialog {
                 return false;
             }
         });
-        tablaCierres.setRowHeight(32);
+        tablaCierres.setRowHeight(34);
+        tablaCierres.setFont(new java.awt.Font("Arial", java.awt.Font.PLAIN, 13));
         tablaCierres.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        jScrollPane1.getViewport().setBackground(java.awt.Color.WHITE);
+        jScrollPane1.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(195, 188, 175), 1));
+        tablaCierres.getTableHeader().setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 14));
+        tablaCierres.getTableHeader().setBackground(new java.awt.Color(235, 228, 215));
+
+        // Estilizar panel inferior y botones
+        jPanel2.setBackground(fondoArena);
+        jPanel2.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 0, 4, 0));
+
+        estilizarBoton(btnReimprimirZ, new java.awt.Dimension(220, 44));
+        estilizarBoton(btnCerrar, new java.awt.Dimension(130, 44));
 
         tablaCierres.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && tablaCierres.getSelectedRow() != -1) {
@@ -57,6 +95,14 @@ public class ConsultaCierresCaja extends javax.swing.JDialog {
 
         btnReimprimirZ.addActionListener(e -> reimprimirInformeZ());
         btnCerrar.addActionListener(e -> dispose());
+    }
+
+    private void estilizarBoton(javax.swing.JButton boton, java.awt.Dimension tamano) {
+        boton.setPreferredSize(tamano);
+        boton.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 14));
+        boton.setBackground(java.awt.Color.decode("#F8F4E9"));
+        boton.setFocusPainted(false);
+        boton.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(150, 150, 150), 1, true));
     }
 
     public void cargarCierresDesdeBD() {
@@ -164,6 +210,8 @@ public class ConsultaCierresCaja extends javax.swing.JDialog {
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setUndecorated(true);
 
+        jScrollPane1.setBorder(javax.swing.BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
         tablaCierres.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
                 {null, null, null, null},
@@ -180,6 +228,7 @@ public class ConsultaCierresCaja extends javax.swing.JDialog {
         getContentPane().add(jScrollPane1, java.awt.BorderLayout.CENTER);
 
         jPanel1.setBorder(javax.swing.BorderFactory.createEmptyBorder(15, 15, 15, 15));
+        jPanel1.setPreferredSize(new java.awt.Dimension(360, 142));
         jPanel1.setLayout(new java.awt.GridLayout(7, 1));
 
         lblPeriodoDetalle.setText("jLabel1");

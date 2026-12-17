@@ -489,6 +489,9 @@
                         <Component class="javax.swing.JTextField" name="jTextFieldNumeros">
                           <Properties>
                             <Property name="editable" type="boolean" value="false"/>
+                            <Property name="background" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+                              <Color blue="ff" green="ff" red="ff" type="rgb"/>
+                            </Property>
                             <Property name="horizontalAlignment" type="int" value="4"/>
                           </Properties>
                         </Component>

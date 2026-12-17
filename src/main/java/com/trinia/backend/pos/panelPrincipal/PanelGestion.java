@@ -87,8 +87,8 @@ public class PanelGestion extends javax.swing.JDialog {
         jLabel8.setText("<html><center>MESAS Y<br>ZONAS</center></html>");
         jLabel7.setText("<html><center>CERRAR</center></html>");
 
-        javax.swing.JButton[] botones = {bCategorias, bProductos, bUsuarios, bCierres, bTickets, bEmpresa, bMesas, bSalir};
-        javax.swing.JLabel[] etiquetas = {jLabel1, jLabel2, jLabel3, jLabel4, jLabel5, jLabel6, jLabel8, jLabel7};
+        javax.swing.JButton[] botones = {bCategorias, bProductos, bUsuarios, bMesas, bCierres, bTickets, bEmpresa, bSalir};
+        javax.swing.JLabel[] etiquetas = {jLabel1, jLabel2, jLabel3, jLabel8, jLabel4, jLabel5, jLabel6, jLabel7};
 
         java.awt.Font fuenteLabel = new java.awt.Font("Arial", java.awt.Font.BOLD, Math.max(11, (int) Math.round(11 * escala)));
 
@@ -116,6 +116,7 @@ public class PanelGestion extends javax.swing.JDialog {
         // 4. Centramos toda la fila en el medio de la pantalla (GridBagLayout)
         getContentPane().removeAll();
         getContentPane().setLayout(new java.awt.GridBagLayout());
+        getContentPane().setBackground(new java.awt.Color(234, 227, 210));
         getContentPane().add(jPanel1, new java.awt.GridBagConstraints());
 
         // Acción del botón Cerrar para volver al TPV
@@ -162,9 +163,31 @@ public class PanelGestion extends javax.swing.JDialog {
             boton.setIcon(new javax.swing.ImageIcon(imgRedondeada));
             boton.setText("");
             boton.setMargin(new java.awt.Insets(0, 0, 0, 0));
-            boton.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(160, 160, 160), 1, true));
+            boton.setIconTextGap(0);
             boton.setContentAreaFilled(false);
             boton.setFocusPainted(false);
+
+            // Efecto relieve / pulsación idéntico a TriniaPOS y panelGestiones
+            javax.swing.border.Border bordeNormal = javax.swing.BorderFactory.createLineBorder(new java.awt.Color(150, 150, 150), 1, true);
+            javax.swing.border.Border bordePulsado = javax.swing.BorderFactory.createCompoundBorder(
+                    javax.swing.BorderFactory.createLineBorder(new java.awt.Color(60, 120, 210), 2, true),
+                    javax.swing.BorderFactory.createEmptyBorder(2, 2, 0, 0)
+            );
+
+            boton.setBorder(bordeNormal);
+            boton.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mousePressed(java.awt.event.MouseEvent e) {
+                    if (!boton.isEnabled()) return;
+                    boton.setBorder(bordePulsado);
+                }
+
+                @Override
+                public void mouseReleased(java.awt.event.MouseEvent e) {
+                    if (!boton.isEnabled()) return;
+                    boton.setBorder(bordeNormal);
+                }
+            });
         } else {
             System.err.println("No se encontró el icono: " + rutaRecurso);
         }
@@ -184,20 +207,21 @@ public class PanelGestion extends javax.swing.JDialog {
         bCategorias = new javax.swing.JButton();
         bProductos = new javax.swing.JButton();
         bUsuarios = new javax.swing.JButton();
+        bMesas = new javax.swing.JButton();
         bCierres = new javax.swing.JButton();
         bTickets = new javax.swing.JButton();
         bEmpresa = new javax.swing.JButton();
-        bMesas = new javax.swing.JButton();
         bSalir = new javax.swing.JButton();
         jLabel1 = new javax.swing.JLabel();
         jLabel2 = new javax.swing.JLabel();
         jLabel3 = new javax.swing.JLabel();
+        jLabel8 = new javax.swing.JLabel();
         jLabel4 = new javax.swing.JLabel();
         jLabel5 = new javax.swing.JLabel();
         jLabel6 = new javax.swing.JLabel();
-        jLabel8 = new javax.swing.JLabel();
         jLabel7 = new javax.swing.JLabel();
 
+        jPanel1.setBackground(new java.awt.Color(234, 227, 210));
         jPanel1.setLayout(new java.awt.GridLayout(1, 0));
 
         bCategorias.setText("Categorias");
@@ -224,6 +248,14 @@ public class PanelGestion extends javax.swing.JDialog {
         });
         jPanel1.add(bUsuarios);
 
+        bMesas.setText("Mesas");
+        bMesas.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                bMesasActionPerformed(evt);
+            }
+        });
+        jPanel1.add(bMesas);
+
         bCierres.setText("Cierres");
         bCierres.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -248,14 +280,6 @@ public class PanelGestion extends javax.swing.JDialog {
         });
         jPanel1.add(bEmpresa);
 
-        bMesas.setText("Mesas");
-        bMesas.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                bMesasActionPerformed(evt);
-            }
-        });
-        jPanel1.add(bMesas);
-
         bSalir.setText("Salir");
         jPanel1.add(bSalir);
 
@@ -268,6 +292,9 @@ public class PanelGestion extends javax.swing.JDialog {
         jLabel3.setText("Usuarios");
         jPanel1.add(jLabel3);
 
+        jLabel8.setText("Mesas");
+        jPanel1.add(jLabel8);
+
         jLabel4.setText("Cierres");
         jPanel1.add(jLabel4);
 
@@ -276,9 +303,6 @@ public class PanelGestion extends javax.swing.JDialog {
 
         jLabel6.setText("Empresa");
         jPanel1.add(jLabel6);
-
-        jLabel8.setText("Mesas");
-        jPanel1.add(jLabel8);
 
         jLabel7.setText("Salir");
         jPanel1.add(jLabel7);
@@ -327,7 +351,7 @@ public class PanelGestion extends javax.swing.JDialog {
     private void bEmpresaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_bEmpresaActionPerformed
         if (gestionEmpresa != null) {
             gestionEmpresa.cargarDatosEmpresa();
-            mostrarDialogo(gestionEmpresa, 650, 560);
+            mostrarDialogo(gestionEmpresa, 650, 630);
         }
     }//GEN-LAST:event_bEmpresaActionPerformed
 

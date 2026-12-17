@@ -24,13 +24,88 @@ public class GestionEmpresa extends javax.swing.JDialog {
     }
 
     private void configurarFormulario() {
+        java.awt.Color fondoArena = java.awt.Color.decode("#EAE3D2");
         ((javax.swing.JPanel) getContentPane()).setBorder(
                 javax.swing.BorderFactory.createLineBorder(new java.awt.Color(120, 120, 120), 2)
         );
-        Formulario.setBackground(java.awt.Color.decode("#F8F4E9"));
-        
+        getContentPane().setBackground(fondoArena);
+
+        lblTitulo.setBackground(fondoArena);
+        lblTitulo.setOpaque(true);
+        lblTitulo.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 20));
+        lblTitulo.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        lblTitulo.setBorder(javax.swing.BorderFactory.createEmptyBorder(15, 10, 5, 10));
+
+        panelCentro.setBackground(fondoArena);
+        Formulario.setBackground(fondoArena);
+        panelSur1.setBackground(fondoArena);
+
+        java.awt.Font fuenteLabel = new java.awt.Font("Arial", java.awt.Font.BOLD, 14);
+        for (javax.swing.JLabel lbl : new javax.swing.JLabel[]{jLabel1, jLabel2, jLabel3, jLabel4, jLabel5, jLabel6, jLabel7, jLabel8}) {
+            lbl.setFont(fuenteLabel);
+        }
+
+        java.awt.Font fuenteInput = new java.awt.Font("Arial", java.awt.Font.PLAIN, 14);
+        for (javax.swing.JTextField txt : new javax.swing.JTextField[]{
+                jTextFieldNombre, jTextFieldRazon, jTextFieldNIF, jTextFieldTLF,
+                jTextFieldDireccion, jTextFieldCP, jTextFieldPoblacion, jTextFieldPie}) {
+            txt.setFont(fuenteInput);
+            txt.setPreferredSize(new java.awt.Dimension(txt.getPreferredSize().width, 32));
+        }
+
+        escalarIconoBoton(btnGuardar, 68, 68);
+        escalarIconoBoton(btnCerrar, 68, 68);
+
         btnGuardar.addActionListener(e -> guardarDatosEmpresa());
         btnCerrar.addActionListener(e -> dispose());
+    }
+
+    private void escalarIconoBoton(javax.swing.JButton boton, int ancho, int alto) {
+        if (boton.getIcon() instanceof javax.swing.ImageIcon iconoOriginal) {
+            int radio = 14;
+
+            java.awt.image.BufferedImage imgRedondeada = new java.awt.image.BufferedImage(
+                    ancho, alto, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g2 = imgRedondeada.createGraphics();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+            java.awt.geom.RoundRectangle2D forma = new java.awt.geom.RoundRectangle2D.Float(0, 0, ancho, alto, radio, radio);
+            g2.setClip(forma);
+            g2.setColor(java.awt.Color.decode("#F8F4E9"));
+            g2.fill(forma);
+            g2.drawImage(iconoOriginal.getImage(), 0, 0, ancho, alto, null);
+            g2.dispose();
+
+            boton.setIcon(new javax.swing.ImageIcon(imgRedondeada));
+            boton.setText("");
+            boton.setMargin(new java.awt.Insets(0, 0, 0, 0));
+            boton.setIconTextGap(0);
+            boton.setPreferredSize(new java.awt.Dimension(ancho + 2, alto + 2));
+            boton.setFocusPainted(false);
+            boton.setContentAreaFilled(false);
+
+            javax.swing.border.Border bordeNormal = javax.swing.BorderFactory.createLineBorder(new java.awt.Color(150, 150, 150), 1, true);
+            javax.swing.border.Border bordePulsado = javax.swing.BorderFactory.createCompoundBorder(
+                    javax.swing.BorderFactory.createLineBorder(new java.awt.Color(60, 120, 210), 2, true),
+                    javax.swing.BorderFactory.createEmptyBorder(2, 2, 0, 0)
+            );
+
+            boton.setBorder(bordeNormal);
+            boton.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mousePressed(java.awt.event.MouseEvent e) {
+                    if (!boton.isEnabled()) return;
+                    boton.setBorder(bordePulsado);
+                }
+
+                @Override
+                public void mouseReleased(java.awt.event.MouseEvent e) {
+                    if (!boton.isEnabled()) return;
+                    boton.setBorder(bordeNormal);
+                }
+            });
+        }
     }
 
     public void cargarDatosEmpresa() {
@@ -92,7 +167,7 @@ public class GestionEmpresa extends javax.swing.JDialog {
         jTextFieldTLF = new javax.swing.JTextField();
         jLabel8 = new javax.swing.JLabel();
         jTextFieldPie = new javax.swing.JTextField();
-        panelSur = new javax.swing.JPanel();
+        panelSur1 = new javax.swing.JPanel();
         btnGuardar = new javax.swing.JButton();
         btnCerrar = new javax.swing.JButton();
 
@@ -155,7 +230,7 @@ public class GestionEmpresa extends javax.swing.JDialog {
                             .addGroup(FormularioLayout.createSequentialGroup()
                                 .addComponent(jTextFieldNIF, javax.swing.GroupLayout.PREFERRED_SIZE, 261, javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addGap(18, 18, 18)
-                                .addComponent(jTextFieldTLF, javax.swing.GroupLayout.DEFAULT_SIZE, 272, Short.MAX_VALUE)))
+                                .addComponent(jTextFieldTLF, javax.swing.GroupLayout.DEFAULT_SIZE, 3074, Short.MAX_VALUE)))
                         .addContainerGap())
                     .addGroup(FormularioLayout.createSequentialGroup()
                         .addComponent(jLabel3)
@@ -204,23 +279,30 @@ public class GestionEmpresa extends javax.swing.JDialog {
                 .addComponent(jLabel8)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jTextFieldPie, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(7, Short.MAX_VALUE))
+                .addContainerGap(784, Short.MAX_VALUE))
         );
 
         panelCentro.add(Formulario);
 
         getContentPane().add(panelCentro, java.awt.BorderLayout.CENTER);
 
-        panelSur.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 15, 15, 15));
-        panelSur.setLayout(new java.awt.GridLayout(1, 4, 15, 5));
+        panelSur1.setBackground(new java.awt.Color(234, 227, 210));
+        panelSur1.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 15, 15, 15));
+        panelSur1.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 15, 5));
 
-        btnGuardar.setText("Guardar");
-        panelSur.add(btnGuardar);
+        btnGuardar.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
+        btnGuardar.setIcon(new javax.swing.ImageIcon(getClass().getResource("/iconos/bGuardar.jpg"))); // NOI18N
+        btnGuardar.setFocusPainted(false);
+        btnGuardar.setPreferredSize(new java.awt.Dimension(100, 48));
+        panelSur1.add(btnGuardar);
 
-        btnCerrar.setText("Salir");
-        panelSur.add(btnCerrar);
+        btnCerrar.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
+        btnCerrar.setIcon(new javax.swing.ImageIcon(getClass().getResource("/iconos/salir.jpg"))); // NOI18N
+        btnCerrar.setFocusPainted(false);
+        btnCerrar.setPreferredSize(new java.awt.Dimension(100, 48));
+        panelSur1.add(btnCerrar);
 
-        getContentPane().add(panelSur, java.awt.BorderLayout.SOUTH);
+        getContentPane().add(panelSur1, java.awt.BorderLayout.SOUTH);
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
@@ -247,6 +329,6 @@ public class GestionEmpresa extends javax.swing.JDialog {
     private javax.swing.JTextField jTextFieldTLF;
     private javax.swing.JLabel lblTitulo;
     private javax.swing.JPanel panelCentro;
-    private javax.swing.JPanel panelSur;
+    private javax.swing.JPanel panelSur1;
     // End of variables declaration//GEN-END:variables
 }

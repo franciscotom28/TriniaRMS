@@ -212,9 +212,10 @@ import org.springframework.stereotype.Component;
             }
             jTextFieldNumeros.setPreferredSize(new java.awt.Dimension(anchoTeclado, (int) Math.round(ladoTeclado * 0.55)));
             // Limpiar panelNumerico y fijar el bloque arriba para que no se deforme
-            panelNumerico.removeAll();
-            panelNumerico.setLayout(new java.awt.BorderLayout());
-            panelNumerico.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 22, 0, 0));
+            jPanelNumeros.removeAll();
+            jPanelNumeros.setLayout(new java.awt.BorderLayout());
+            jPanelNumeros.setPreferredSize(new java.awt.Dimension(anchoTeclado, (int) Math.round(ladoTeclado * 0.55)));
+            jPanelNumeros.add(jTextFieldNumeros, java.awt.BorderLayout.CENTER);
             javax.swing.JPanel bloqueTeclado = new javax.swing.JPanel(new java.awt.BorderLayout(0, 6));
             bloqueTeclado.setOpaque(false);
             bloqueTeclado.add(jPanelNumeros, java.awt.BorderLayout.NORTH);
@@ -372,12 +373,26 @@ import org.springframework.stereotype.Component;
         asignarIconoBoton(btnMas, "/iconos/np.jpg");       // más (+)
         asignarIconoBoton(btnMenos, "/iconos/nm.jpg");     // menos (-)
     }
-        private void aplicarColorFondoPorDefecto() {
+    private void aplicarColorFondoPorDefecto() {
         java.awt.Color colorCrema = java.awt.Color.decode("#F8F4E9");
-        // 1. Aplicar a los botones de Categorías (excepto flechas 15 y 16)
-        aplicarColorBotonesPanel(panelOeste, colorCrema);
-        // 2. Aplicar a los botones de Productos (excepto flechas 35 y 36)
-        aplicarColorBotonesPanel(panelGridProductos, colorCrema);
+        java.awt.Color fondoArena = java.awt.Color.decode("#EAE3D2"); // Tono cálido suave para que destaquen los botones #F8F4E9
+        pintarFondoYBotones(panelPrincipal, fondoArena, colorCrema);
+        jScrollPane1.getViewport().setBackground(java.awt.Color.decode("#FAF7F0"));
+    }
+
+    private void pintarFondoYBotones(java.awt.Container contenedor, java.awt.Color fondo, java.awt.Color botonCrema) {
+        if (contenedor instanceof javax.swing.JPanel) {
+            contenedor.setBackground(fondo);
+        }
+        for (java.awt.Component comp : contenedor.getComponents()) {
+            if (comp instanceof javax.swing.JButton btn) {
+                btn.setBackground(botonCrema);
+                btn.setOpaque(true);
+                btn.setBorder(new BordeRedondeado(new java.awt.Color(200, 195, 185), 1, 14));
+            } else if (comp instanceof java.awt.Container subContenedor) {
+                pintarFondoYBotones(subContenedor, fondo, botonCrema);
+            }
+        }
     }
 
     private void aplicarColorBotonesPanel(java.awt.Container contenedor, java.awt.Color color, javax.swing.JButton... excluidos) {
@@ -404,7 +419,8 @@ import org.springframework.stereotype.Component;
             if (ancho <= 0) ancho = 64;
             if (alto <= 0) alto = 64;
             int radio = 14;
-            // 1. Creamos el lienzo redondeado y lo rellenamos con #F8F4E9 de base
+
+            // 1. Lienzo normal con fondo #F8F4E9
             java.awt.image.BufferedImage imgRedondeada = new java.awt.image.BufferedImage(
                     ancho, alto, java.awt.image.BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D g2 = imgRedondeada.createGraphics();
@@ -416,8 +432,24 @@ import org.springframework.stereotype.Component;
             g2.fill(forma);
             g2.drawImage(iconoOriginal.getImage(), 0, 0, ancho, alto, null);
             g2.dispose();
+
+            // 2. Lienzo deshabilitado manteniendo el fondo #F8F4E9 y atenuando la flecha
+            java.awt.image.BufferedImage imgDeshabilitada = new java.awt.image.BufferedImage(
+                    ancho, alto, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g2d = imgDeshabilitada.createGraphics();
+            g2d.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2d.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2d.setClip(forma);
+            g2d.setColor(java.awt.Color.decode("#F8F4E9"));
+            g2d.fill(forma);
+            g2d.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.35f));
+            g2d.drawImage(iconoOriginal.getImage(), 0, 0, ancho, alto, null);
+            g2d.dispose();
+
             boton.setIcon(new javax.swing.ImageIcon(imgRedondeada));
+            boton.setDisabledIcon(new javax.swing.ImageIcon(imgDeshabilitada));
             boton.setText("");
+
             javax.swing.border.Border bordeNormal = new BordeRedondeado(new java.awt.Color(150, 150, 150), 1, radio);
             javax.swing.border.Border bordePulsado = javax.swing.BorderFactory.createCompoundBorder(
                     new BordeRedondeado(new java.awt.Color(60, 120, 210), 2, radio),
@@ -445,7 +477,6 @@ import org.springframework.stereotype.Component;
             System.err.println("No se encontró el icono en: " + rutaRecurso);
         }
     }
-    
     private void abrirPanelGestion() {
         if (panelGestion != null) {
             java.awt.Dimension screen = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
@@ -499,17 +530,13 @@ import org.springframework.stereotype.Component;
                 if (cat.getRutaImg() != null && !cat.getRutaImg().isBlank()) {
                     asignarIconoDesdeArchivo(btn, cat.getRutaImg());
                 } else {
-                    btn.setIcon(null);
-                    btn.setBackground(colorCrema);
-                    btn.setContentAreaFilled(true);
+                    asignarIconoDesdeArchivo(btn, "/iconos/barra.jpg");
                 }
                 btn.addActionListener(e -> seleccionarCategoria(cat));
             } else {
                 // Botón vacío si hay menos categorías que huecos
-                btn.setIcon(null);
+                asignarIconoDesdeArchivo(btn, "");
                 btn.setText("");
-                btn.setBackground(colorCrema);
-                btn.setContentAreaFilled(true);
                 btn.setEnabled(false);
                 lbl.setText("");
             }
@@ -563,16 +590,12 @@ import org.springframework.stereotype.Component;
                 if (prod.getRutaImg() != null && !prod.getRutaImg().isBlank()) {
                     asignarIconoDesdeArchivo(btn, prod.getRutaImg());
                 } else {
-                    btn.setIcon(null);
-                    btn.setBackground(colorCrema);
-                    btn.setContentAreaFilled(true);
+                    asignarIconoDesdeArchivo(btn, "/iconos/barra.jpg");
                 }
                 btn.addActionListener(e -> pulsarProducto(prod));
             } else {
-                btn.setIcon(null);
+                asignarIconoDesdeArchivo(btn, "");
                 btn.setText("");
-                btn.setBackground(colorCrema);
-                btn.setContentAreaFilled(true);
                 btn.setEnabled(false);
                 lbl.setText("");
             }
@@ -583,29 +606,39 @@ import org.springframework.stereotype.Component;
         btnProducto36.setEnabled(necesitaFlechas && (inicio + 34) < listaProductosCategoria.size());
     }
     private void asignarIconoDesdeArchivo(javax.swing.JButton boton, String rutaArchivo) {
+        int anchoBtn = boton.getWidth() > 0 ? boton.getWidth()
+                : (boton.getPreferredSize().width > 0 ? boton.getPreferredSize().width : 64);
+        int altoBtn = boton.getHeight() > 0 ? boton.getHeight()
+                : (boton.getPreferredSize().height > 0 ? boton.getPreferredSize().height : 64);
+        int radio = 14;
+        int margen = 7;
+
+        java.awt.image.BufferedImage lienzo = new java.awt.image.BufferedImage(anchoBtn, altoBtn, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g2 = lienzo.createGraphics();
+        g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+        java.awt.geom.RoundRectangle2D forma = new java.awt.geom.RoundRectangle2D.Float(0, 0, anchoBtn, altoBtn, radio, radio);
+        g2.setClip(forma);
+        g2.setColor(java.awt.Color.decode("#F8F4E9"));
+        g2.fill(forma);
+
         java.io.File archivo = new java.io.File(rutaArchivo);
         if (archivo.exists()) {
             javax.swing.ImageIcon iconoOriginal = new javax.swing.ImageIcon(archivo.getAbsolutePath());
-            int ancho = boton.getPreferredSize().width > 0 ? boton.getPreferredSize().width : 64;
-            int alto = boton.getPreferredSize().height > 0 ? boton.getPreferredSize().height : 64;
-            int radio = 14;
-            java.awt.image.BufferedImage imgRedondeada = new java.awt.image.BufferedImage(ancho, alto, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-            java.awt.Graphics2D g2 = imgRedondeada.createGraphics();
-            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            java.awt.geom.RoundRectangle2D forma = new java.awt.geom.RoundRectangle2D.Float(0, 0, ancho, alto, radio, radio);
-            g2.setClip(forma);
-            g2.setColor(java.awt.Color.decode("#F8F4E9"));
-            g2.fill(forma);
-            g2.drawImage(iconoOriginal.getImage(), 0, 0, ancho, alto, null);
-            g2.dispose();
-            boton.setIcon(new javax.swing.ImageIcon(imgRedondeada));
-            boton.setContentAreaFilled(false);
-        } else {
-            boton.setIcon(null);
-            boton.setBackground(java.awt.Color.decode("#F8F4E9"));
-            boton.setContentAreaFilled(true);
+            // Mantener la imagen cuadrada y centrada dentro de la tarjeta
+            int ladoImg = Math.min(anchoBtn, altoBtn) - (margen * 2);
+            int xImg = (anchoBtn - ladoImg) / 2;
+            int yImg = (altoBtn - ladoImg) / 2;
+            g2.drawImage(iconoOriginal.getImage(), xImg, yImg, ladoImg, ladoImg, null);
         }
+        g2.dispose();
+
+        javax.swing.ImageIcon iconoFinal = new javax.swing.ImageIcon(lienzo);
+        boton.setIcon(iconoFinal);
+        boton.setDisabledIcon(iconoFinal);
+        boton.setContentAreaFilled(false);
+        boton.setOpaque(false);
     }
     // Clase interna para dibujar el borde con esquinas redondeadas limpias
     private static class BordeRedondeado extends javax.swing.border.AbstractBorder {
@@ -639,7 +672,16 @@ import org.springframework.stereotype.Component;
         if (",".equals(tecla)) {
             if (actual.contains(",")) return;
             if (actual.isEmpty()) actual = "0";
+            jTextFieldNumeros.setText(actual + ",");
+            return;
         }
+
+        // Impedir escribir más de 2 decimales detrás de la coma
+        int idxComa = actual.indexOf(',');
+        if (idxComa != -1 && (actual.length() - idxComa - 1) >= 2) {
+            return;
+        }
+
         jTextFieldNumeros.setText(actual + tecla);
     }
 
@@ -1288,6 +1330,7 @@ import org.springframework.stereotype.Component;
         panelNumerico.setLayout(new java.awt.BorderLayout());
 
         jTextFieldNumeros.setEditable(false);
+        jTextFieldNumeros.setBackground(new java.awt.Color(255, 255, 255));
         jTextFieldNumeros.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
 
         javax.swing.GroupLayout jPanelNumerosLayout = new javax.swing.GroupLayout(jPanelNumeros);

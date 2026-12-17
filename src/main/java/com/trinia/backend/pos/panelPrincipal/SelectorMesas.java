@@ -30,12 +30,23 @@ public class SelectorMesas extends javax.swing.JDialog {
     }
 
     private void configurarSelector() {
+        getContentPane().setBackground(java.awt.Color.decode("#F8F4E9"));
         ((javax.swing.JPanel) getContentPane()).setBorder(
-                javax.swing.BorderFactory.createLineBorder(new java.awt.Color(120, 120, 120), 2)
+                javax.swing.BorderFactory.createLineBorder(new java.awt.Color(150, 145, 135), 2)
         );
-        pestanasZonas.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 18));
-        btnCerrar.setPreferredSize(new java.awt.Dimension(0, 50));
-        btnCerrar.addActionListener(e -> {
+        pestanasZonas.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 16));
+        pestanasZonas.setBackground(java.awt.Color.decode("#F8F4E9"));
+
+        // Mantener el botón SALIR cuadrado 80x80 con el icono bien escalado
+        btnCerrar1.setText("");
+        btnCerrar1.setPreferredSize(new java.awt.Dimension(80, 80));
+        java.net.URL urlSalir = getClass().getResource("/iconos/salir.jpg");
+        if (urlSalir != null) {
+            java.awt.Image img = new javax.swing.ImageIcon(urlSalir).getImage().getScaledInstance(74, 74, java.awt.Image.SCALE_SMOOTH);
+            btnCerrar1.setIcon(new javax.swing.ImageIcon(img));
+        }
+
+        btnCerrar1.addActionListener(e -> {
             mesaElegida = null;
             dispose();
         });
@@ -61,22 +72,45 @@ public class SelectorMesas extends javax.swing.JDialog {
         for (String zona : zonas) {
             java.util.List<com.trinia.backend.model.Mesa> mesas = mesaRepository.findByZonaOrderByIdMesaAsc(zona);
 
-            javax.swing.JPanel gridMesas = new javax.swing.JPanel(new java.awt.GridLayout(0, 4, 15, 15));
+            // FlowLayout centrado para tarjetas cuadradas sin estirarse en vertical
+            javax.swing.JPanel gridMesas = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 20, 20));
             gridMesas.setBackground(java.awt.Color.decode("#F8F4E9"));
-            gridMesas.setBorder(javax.swing.BorderFactory.createEmptyBorder(20, 20, 20, 20));
+            int filas = Math.max(1, (int) Math.ceil(mesas.size() / 4.0));
+            gridMesas.setPreferredSize(new java.awt.Dimension(740, filas * 155 + 25));
 
             for (com.trinia.backend.model.Mesa m : mesas) {
                 boolean ocupada = comandaRepository != null
                         && comandaRepository.findByMesaIdMesaAndEstado(m.getIdMesa(), "ABIERTA").isPresent();
 
+                String colorTextoEstado = ocupada ? "#B85D19" : "#2E7D32";
+                java.awt.Color colorFondo = ocupada ? new java.awt.Color(255, 224, 178) : new java.awt.Color(216, 240, 218);
+                java.awt.Color colorBorde = ocupada ? new java.awt.Color(230, 145, 56) : new java.awt.Color(129, 199, 132);
+
                 javax.swing.JButton btnMesa = new javax.swing.JButton(
-                        "<html><center>" + m.getNombre().toUpperCase()
-                        + "<br><small>" + (ocupada ? "OCUPADA" : "LIBRE") + "</small></center></html>"
-                );
-                btnMesa.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 16));
+                        "<html><center>"
+                        + "<span style='font-size:15px; color:#222222;'><b>" + m.getNombre().toUpperCase() + "</b></span><br><br>"
+                        + "<span style='font-size:11px; color:" + colorTextoEstado + ";'><b>" + (ocupada ? "OCUPADA" : "LIBRE") + "</b></span>"
+                        + "</center></html>"
+                ) {
+                    @Override
+                    protected void paintComponent(java.awt.Graphics g) {
+                        java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                        g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(getModel().isArmed() ? getBackground().darker() : getBackground());
+                        g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
+                        g2.setColor(colorBorde);
+                        g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
+                        g2.dispose();
+                        super.paintComponent(g);
+                    }
+                };
+
+                btnMesa.setContentAreaFilled(false);
+                btnMesa.setBorderPainted(false);
                 btnMesa.setFocusPainted(false);
-                btnMesa.setPreferredSize(new java.awt.Dimension(150, 90));
-                btnMesa.setBackground(ocupada ? new java.awt.Color(255, 183, 77) : new java.awt.Color(200, 230, 201));
+                btnMesa.setOpaque(false);
+                btnMesa.setBackground(colorFondo);
+                btnMesa.setPreferredSize(new java.awt.Dimension(155, 135));
 
                 btnMesa.addActionListener(e -> {
                     mesaElegida = m;
@@ -88,6 +122,7 @@ public class SelectorMesas extends javax.swing.JDialog {
 
             javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(gridMesas);
             scroll.setBorder(null);
+            scroll.getViewport().setBackground(java.awt.Color.decode("#F8F4E9"));
             pestanasZonas.addTab("  " + zona.toUpperCase() + "  ", scroll);
         }
 
@@ -96,42 +131,56 @@ public class SelectorMesas extends javax.swing.JDialog {
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
+        jLabel1 = new javax.swing.JLabel();
+        jPanel1 = new javax.swing.JPanel();
         pestanasZonas = new javax.swing.JTabbedPane();
-        btnCerrar = new javax.swing.JButton();
+        jPanel2 = new javax.swing.JPanel();
+        btnCerrar1 = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setUndecorated(true);
 
-        btnCerrar.setText("Cerrar");
+        jLabel1.setBackground(new java.awt.Color(248, 244, 233));
+        jLabel1.setFont(new java.awt.Font("Arial", 1, 20)); // NOI18N
+        jLabel1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        jLabel1.setText("Selección de mesas.");
+        jLabel1.setBorder(javax.swing.BorderFactory.createEmptyBorder(18, 10, 5, 10));
+        jLabel1.setOpaque(true);
+        jLabel1.setVerifyInputWhenFocusTarget(false);
+        jLabel1.setVerticalTextPosition(javax.swing.SwingConstants.TOP);
+        getContentPane().add(jLabel1, java.awt.BorderLayout.PAGE_START);
 
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
-                        .addGap(0, 316, Short.MAX_VALUE)
-                        .addComponent(btnCerrar))
-                    .addComponent(pestanasZonas))
-                .addContainerGap())
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(pestanasZonas, javax.swing.GroupLayout.DEFAULT_SIZE, 259, Short.MAX_VALUE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(btnCerrar)
-                .addContainerGap())
-        );
+        jPanel1.setBackground(new java.awt.Color(248, 244, 233));
+        jPanel1.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 20, 20, 20));
+        jPanel1.setForeground(new java.awt.Color(248, 244, 233));
+        jPanel1.setLayout(new java.awt.BorderLayout());
+        jPanel1.add(pestanasZonas, java.awt.BorderLayout.CENTER);
+
+        getContentPane().add(jPanel1, java.awt.BorderLayout.CENTER);
+
+        jPanel2.setBackground(new java.awt.Color(248, 244, 233));
+        jPanel2.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 15, 20));
+        jPanel2.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT));
+
+        btnCerrar1.setBackground(new java.awt.Color(248, 244, 233));
+        btnCerrar1.setFont(new java.awt.Font("Arial", 1, 16)); // NOI18N
+        btnCerrar1.setIcon(new javax.swing.ImageIcon(getClass().getResource("/iconos/salir.jpg"))); // NOI18N
+        btnCerrar1.setFocusPainted(false);
+        btnCerrar1.setMaximumSize(new java.awt.Dimension(80, 80));
+        btnCerrar1.setMinimumSize(new java.awt.Dimension(80, 80));
+        btnCerrar1.setPreferredSize(new java.awt.Dimension(80, 80));
+        jPanel2.add(btnCerrar1);
+
+        getContentPane().add(jPanel2, java.awt.BorderLayout.SOUTH);
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton btnCerrar;
+    private javax.swing.JButton btnCerrar1;
+    private javax.swing.JLabel jLabel1;
+    private javax.swing.JPanel jPanel1;
+    private javax.swing.JPanel jPanel2;
     private javax.swing.JTabbedPane pestanasZonas;
     // End of variables declaration//GEN-END:variables
 }
